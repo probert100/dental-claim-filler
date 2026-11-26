@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Working title. Rename here only. -->
+    <string name="app_name">Dental Claim Filler</string>
+    <string name="logo_description">Dental Claim Filler logo</string>
+
+    <string name="home_title">Claims</string>
+    <string name="home_privacy_button">Where your data goes</string>
+    <string name="home_status_on_device">Receipts are read on this phone</string>
+    <string name="home_new_claim_title">New claim</string>
+    <string name="home_new_claim_body">Photograph the receipt from your dentist. The claim form is filled in for you to review.</string>
+    <string name="home_photograph_receipt">Photograph a receipt</string>
+    <string name="home_choose_from_gallery">Choose from gallery</string>
+    <string name="home_recent_claims">Recent claims</string>
+    <string name="home_empty_title">No claims yet</string>
+    <string name="home_empty_body">Claims you start appear here, so you can finish a draft or share a form again.</string>
+    <string name="home_profile_row">Profile and claim form</string>
+    <string name="home_profile_not_set_up">Not set up</string>
+</resources>

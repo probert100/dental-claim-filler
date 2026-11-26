@@ -1,0 +1,265 @@
+# Project handoff
+
+Written Nov 26, 2026 for a Claude Code session starting from an empty repo.
+`CLAUDE.md` holds the standing rules; this file holds the context and the plan.
+
+## 1. What we are building
+
+People who pay their dentist up front must file their own insurance claim: they get a
+receipt from the dentist and have to copy it onto the ADA Dental Claim Form. The app does
+that for them.
+
+1. The user enters their insurance details once and imports their insurer's blank claim form PDF.
+2. For each visit they photograph the receipt.
+3. The on-device model extracts the date, procedure codes, descriptions, and fees.
+4. The user reviews the values on one screen, with validation warnings.
+5. The app fills the PDF and offers share and print.
+
+It is an entry for Google's #BuildHybridAI 2026 hackathon (Android category). Judges
+score four things equally: technical use of Firebase AI Logic hybrid inference, a
+complete product rather than a proof of concept, real-world impact, and idea quality.
+
+## 2. Current state
+
+Nov 26, 2026: **M0 done.** `assembleDebug`, `testDebugUnitTest` and `lintDebug` pass; the
+app opens to the first-run Home screen (checked on an Android 17 emulator). Firebase is
+wired but off until `app/google-services.json` exists. Toolchain: AGP 9.5.3 (built-in
+Kotlin), Gradle 9.6.0, Kotlin 2.4.21, compileSdk 37.2 (AndroidX now requires 37.1+),
+targetSdk 36, JDK 17. Fonts are not bundled yet (system sans-serif stands in).
+
+The original handoff contains:
+
+| Path | What it is |
+| --- | --- |
+| `CLAUDE.md` | Standing rules, stack, verified API facts |
+| `docs/HANDOFF.md` | This file |
+| `docs/DESIGN.md` | Tokens and a spec for each of the six screens |
+| `docs/claim-form-mapping.json` | Field names for the 2019 claim form (202 fields) |
+| `docs/design-source/*.dc.html` | Source markup of the screen designs, for exact styles and copy |
+| `handoff-assets/icons/` | Launcher icon: `res/` vector drawables, 512 px PNG, SVG |
+| `.gitignore` | Starter ignore rules for secrets and private files |
+
+The design source files need their design tool to render. Read them as markup: every
+style is inline, and the copy is literal text.
+
+## 3. Test devices
+
+- **Pixel 11 Pro:** the on-device path. The hackathon FAQ lists the Pixel 11 as a Gemini Nano 4 device.
+- **Galaxy S25 Ultra:** used to show the cloud fallback. Whether it has a supported
+  on-device model is unknown, so the app needs a debug toggle that simulates "no
+  on-device model".
+
+## 4. Steps only the user can do
+
+Stop and ask for these when you reach them. Do not work around them.
+
+1. Create the Firebase project, register the Android app, and enable AI Logic with the
+   Gemini Developer API provider (console: AI Services > AI Logic > Get started).
+2. Download `google-services.json` into `app/`. It is gitignored; keep a
+   `google-services.json.example` with placeholder values in the repo.
+3. Register the App Check debug token that the debug build prints to Logcat.
+4. Connect the phones over adb and install builds.
+5. Import a blank claim form PDF on the phone, and photograph the fictional test receipt.
+6. Decide the open items in section 11.
+7. Record the demo video, create the Devpost submission, and make the repo public.
+
+## 5. Inference design
+
+The mode for each feature follows the sensitivity of its data.
+
+| Feature | Mode | What leaves the phone |
+| --- | --- | --- |
+| Receipt extraction (photo to JSON) | `ONLY_ON_DEVICE` | Nothing |
+| Extraction when no on-device model is available | `ONLY_IN_CLOUD`, only after the consent screen, per receipt | The photo, once |
+| Plain-language explanation of a procedure line | `PREFER_ON_DEVICE` | Code and description only, if it falls back |
+| Template mapping for a newly imported PDF | `ONLY_IN_CLOUD` | The PDF's field names only |
+| Validation and PDF filling | No AI | Nothing |
+
+- Create one `GenerativeModel` per mode and keep them in `FirebaseClaimAi`.
+- Record `response.inferenceSource` for each call and show it in the UI ("Read on this phone").
+- At startup, check the on-device model's status and start its download if needed.
+- Handle `BUSY` with exponential backoff, and show a "model is downloading" state.
+
+## 6. Extraction spec
+
+On-device output should stay under 256 tokens, so extraction is two requests on the same
+prepared Bitmap. Both ask for structured JSON.
+
+Image prep: rotate upright (receipts are often photographed sideways), crop to the
+paper, downscale so the long edge is about 1,600 px.
+
+Request 1, header:
+
+```json
+{
+  "date_of_service": "MM/DD/YYYY",
+  "patient_name": "string as written, or empty",
+  "dentist_name": "string",
+  "dentist_address": "street, city, state, zip",
+  "dentist_phone": "string",
+  "dentist_license": "string, or empty",
+  "total_charged": "0.00"
+}
+```
+
+Request 2, procedure lines:
+
+```json
+{
+  "procedures": [
+    {"code": "D0000", "description": "as printed", "fee": "0.00"}
+  ]
+}
+```
+
+Prompt guidance for request 2: many receipts are pre-printed grids listing every
+procedure, where the dentist ticks or slashes the box beside the ones performed and
+handwrites the fee on that row. The model must return only the rows that are marked or
+that have a handwritten fee, not every printed row.
+
+After parsing:
+
+- Drop any line whose code does not match `^D\d{4}$`, and tell the user a line was dropped.
+- If the fees do not sum to `total_charged`, show a warning; do not silently fix it.
+- Every extracted value is editable on the review screen.
+- If extraction fails or returns nothing, open the review screen empty for manual entry.
+
+## 7. Validation rules
+
+Pure Kotlin in `validate/`, each rule unit tested. Errors block "ready to mail";
+warnings do not.
+
+| Rule | Level |
+| --- | --- |
+| Dentist NPI is exactly 10 digits | Error |
+| Each procedure code matches `^D\d{4}$` | Error |
+| At least one procedure line, at most 10 | Error |
+| Dates are MM/DD/YYYY and not in the future | Error |
+| Box 18 "Self" only when the patient is the subscriber | Error |
+| Line fees sum to the total | Warning |
+| Boxes 4 to 11 empty unless a second plan is reported | Auto-enforced |
+| Boxes 48 to 52a (billing dentist) empty | Auto-enforced |
+| Boxes 45 to 47 empty unless an accident is reported | Auto-enforced |
+| Box 38 place of treatment defaults to 11 | Auto-enforced |
+| Box 1 "Statement of Actual Services" checked | Auto-enforced |
+| Remind the user not to sign box 37 when they already paid | Shown on the PDF-ready screen |
+
+## 8. Build plan
+
+Finish each milestone's acceptance criteria before moving on.
+
+### M0. Project skeleton (Thursday)
+
+- Compose project, `minSdk 26`, package name from section 11, Apache-2.0 `LICENSE`,
+  `README.md` stub, `.gitignore` from this handoff.
+- Firebase and App Check wired with the debug provider.
+- Launcher icons copied from `handoff-assets/icons/res/` into `app/src/main/res/`;
+  delete the default `mipmap-*dpi` PNGs.
+- Theme from `docs/DESIGN.md`.
+- **Done when:** `./gradlew assembleDebug` passes and the app opens to an empty Home screen.
+
+### M1. On-device extraction (Thursday)
+
+- `ClaimAi` interface and `FirebaseClaimAi`; model status check; image prep; the two requests.
+- A bare debug screen: pick a photo, show the parsed JSON and `inferenceSource`.
+- **Done when:** on the Pixel 11 Pro in airplane mode, a photo of the fictional receipt
+  returns the correct date, codes, and fees. This is the project's main risk: report
+  the actual results to the user, including misreads, before continuing.
+
+### M2. Data and profile (Friday)
+
+- Encrypted storage; subscriber profile, family members, saved dentists; Profile setup screen.
+- **Done when:** details survive an app restart and are unreadable in the app's files without the key.
+
+### M3. PDF import and fill (Friday)
+
+- Import a PDF with the system file picker; read its field names; fill using
+  `docs/claim-form-mapping.json`; save to app-private storage; share and print.
+- **Done when:** a filled PDF opens in a PDF viewer with text, checkboxes, and all ten
+  procedure rows rendering correctly. If PdfBox-Android cannot fill this form, fall
+  back to drawing text at fixed coordinates and tell the user.
+
+### M4. Review and validation (Friday)
+
+- Review screen per the design; validation rules with unit tests; Home screen with the claims list; PDF-ready screen.
+- **Done when:** the full flow works on the Pixel: photo, review, fix an error, generate, share.
+
+### M5. Hybrid features (Saturday)
+
+- Consent screen and cloud fallback; debug toggle to simulate no on-device model.
+- Procedure explanations (`PREFER_ON_DEVICE`).
+- Cloud template mapping for a PDF whose field names differ from the built-in mapping; cache the result.
+- "Where your data goes" screen; error states for downloading, busy, and offline.
+- **Done when:** the fallback flow works on the S25 Ultra or with the toggle, and each
+  feature shows which path answered.
+
+### M6. Submission materials (Sunday)
+
+- README: what it is, setup steps, architecture, how Firebase AI Logic is used, a
+  no-affiliation note for the ADA and any insurer, the privacy design.
+- A release or debug APK for judges, plus testing instructions.
+- Final sweep: no keys, tokens, PII, form PDFs, or code lists in the repo or its history.
+- **Done when:** a fresh clone builds by following the README.
+
+### Cut order if time runs short
+
+1. Procedure explanations
+2. Cloud template mapping
+
+Never cut: on-device extraction, the review screen, PDF filling, and the consent-gated
+cloud fallback. Together they are the hybrid story the judges score.
+
+## 9. Risks
+
+| Risk | Fallback |
+| --- | --- |
+| The model misreads tick marks or handwritten fees | Every value is editable. Try cropping the photo into sections. If still poor, the demo uses a printed, itemized receipt. |
+| The hybrid SDK differs from the docs | Pin versions; keep calls behind `ClaimAi`. |
+| PdfBox-Android mishandles this form | Draw text and marks at fixed coordinates. |
+| On-device quota or busy errors | Backoff and a clear retry state. |
+| S25 Ultra has an on-device model after all | Use the simulate toggle for the demo. |
+
+## 10. Reference pages (all opened on Nov 26, 2026)
+
+- Hackathon rules: https://firebasehybridaihackathon.devpost.com/rules
+- Hackathon FAQ: https://firebasehybridaihackathon.devpost.com/details/faqs
+- Firebase hybrid inference, Android get started: https://firebase.google.com/docs/ai-logic/hybrid/android/get-started
+- Firebase hybrid inference, Android configuration options: https://firebase.google.com/docs/ai-logic/hybrid/android/configuration-options
+- ML Kit GenAI Prompt API, Android: https://developers.google.com/ml-kit/genai/prompt/android/get-started
+- Firebase agent skills: https://firebase.google.com/docs/ai-assistance/agent-skills
+
+Firebase agent skills install for Claude Code, as shown on that page:
+
+```
+claude plugin marketplace add firebase/agent-skills
+claude plugin install firebase@firebase
+```
+
+The relevant skill is `firebase-ai-logic-basics`. The hackathon encourages using these skills.
+
+## 11. Open decisions for the user
+
+Ask these at the start of the first session, then record the answers here.
+
+1. **App name and package name.** "Dental Claim Filler" is a placeholder. Until decided,
+   use `com.example.dentalclaimfiller` and keep the name in one string resource.
+2. **Entry type.** Individual, or on behalf of a company (the rules require employer consent for that).
+3. **License.** Apache-2.0 unless the user says otherwise.
+4. **Demo receipt style.** A fictional handwritten tick-box receipt, or a printed itemized one.
+
+### Answers (recorded Nov 26, 2026)
+
+1. **Package name:** `org.syntheticdreams.dentalclaimfiller`. App name stays "Dental Claim Filler" for now (one string resource, `app_name`).
+2. **Entry type:** Individual.
+3. **License:** Apache-2.0.
+4. **Demo receipt style:** Fictional handwritten tick-box receipt first; switch the demo to a printed itemized receipt only if M1 shows the model misreads it.
+
+## 12. Kickoff prompt
+
+Paste this into Claude Code from the repo root:
+
+> Read CLAUDE.md, docs/HANDOFF.md, docs/DESIGN.md and docs/claim-form-mapping.json.
+> Ask me the open decisions in HANDOFF section 11. Then install the Firebase agent
+> skills, check the unverified API points listed in CLAUDE.md against the current
+> Firebase docs, and start milestone M0. Stop whenever you reach a step only I can do
+> and tell me exactly what to do.

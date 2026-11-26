@@ -1,0 +1,146 @@
+# Dental Claim Filler (working title)
+
+Android app for Google's #BuildHybridAI 2026 hackathon. It turns a photo of a dental
+receipt into a filled ADA Dental Claim Form PDF. The receipt is read by the on-device
+model (Gemini Nano through Firebase AI Logic), so health and identity data stay on the phone.
+
+Read these before writing code:
+
+- `docs/HANDOFF.md`: context, build plan with acceptance criteria, extraction spec, human-only steps
+- `docs/DESIGN.md`: design tokens and a spec for each screen
+- `docs/claim-form-mapping.json`: PDF field names for the claim form
+
+## Deadline
+
+- Feature freeze: Saturday Nov 28, 2026, end of day
+- Submit: Monday Nov 30, 2026 by 12:00 PM ET (hard deadline 2:00 PM PT; later commits are not judged)
+
+## Hard rules
+
+1. **One AI stack.** Every inference call goes through the Firebase AI Logic SDK. No other
+   model API, no ML Kit text recognition, no bundled model, no other LLM SDK. This is a
+   hackathon eligibility rule.
+2. **Nothing private in the repo.** Never commit `google-services.json`, App Check debug
+   tokens, API keys, keystores, a real receipt, a filled claim form, or any real person's
+   name, date of birth, or ID. All fixtures use the fictional Avery family and Maple
+   Street Dental (see `docs/DESIGN.md`).
+3. **Nothing ADA-owned in the repo.** The ADA owns the copyright to the claim form and to
+   the CDT procedure code set. Never commit the form PDF or a list of codes with
+   descriptions. The user imports their blank form at runtime. Validate procedure codes
+   by format only: `^D\d{4}$`. Descriptions come from the receipt.
+4. **Receipt data stays on the device by default.** Receipt extraction uses
+   `ONLY_ON_DEVICE`. A cloud call with the photo happens only after the per-receipt
+   consent screen. Never log extracted values, profile data, prompts with user data, or
+   model output. No analytics, no Crashlytics.
+5. **No backend.** No account, Firestore, or Auth. The only network traffic is Firebase
+   AI Logic and App Check.
+6. **The hybrid API is experimental.** Check signatures against the docs listed in
+   `docs/HANDOFF.md` before using them. If the docs and this file disagree, the docs win;
+   tell the user what changed.
+7. **Public repo, Apache-2.0.** Every dependency must have a compatible license.
+8. **Complete product over extra features.** Judges score a coherent product above a
+   proof of concept. Finish each milestone's acceptance criteria before starting the next.
+
+## Stack
+
+- Kotlin, Jetpack Compose (Material 3), single activity, `minSdk 26`
+- Firebase AI Logic: `firebase-ai` plus `firebase-ai-ondevice` (look up current versions)
+- Firebase App Check: Play Integrity in release, debug provider in debug builds
+- PdfBox-Android (Apache-2.0) to fill the PDF's existing form fields
+- DataStore or Room for the profile, with files encrypted by an Android Keystore key
+- Coroutines and Flow; JUnit for unit tests
+
+## Package layout
+
+```
+ai/        ClaimAi interface + FirebaseClaimAi (the only place that touches the SDK)
+extract/   prompts, JSON schema, parsing, image prep (rotate, crop, downscale)
+validate/  pure-Kotlin validation rules, fully unit tested
+pdf/       template import, field mapping, filling
+data/      profile, family members, dentists, claims, encrypted storage
+ui/        one package per screen, theme in ui/theme
+```
+
+Keep every SDK call behind `ClaimAi`, so an API change touches one file.
+
+## API facts verified on Nov 26, 2026
+
+```kotlin
+// One GenerativeModel instance per inference mode; config lasts for the instance's lifetime.
+val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+    .generativeModel(
+        modelName = "CLOUD_MODEL_NAME", // required for every mode except ONLY_ON_DEVICE
+        onDeviceConfig = OnDeviceConfig(
+            mode = InferenceMode.ONLY_ON_DEVICE,
+            maxOutputTokens = 200
+        )
+    )
+// Which path answered: response.inferenceSource is ON_DEVICE or IN_CLOUD.
+```
+
+- Modes: `ONLY_ON_DEVICE`, `PREFER_ON_DEVICE`, `PREFER_IN_CLOUD`, `ONLY_IN_CLOUD`.
+  `ONLY_*` throw when their path is unavailable. `PREFER_IN_CLOUD` falls back to on-device
+  only when offline; other cloud failures throw.
+- On-device limits: one Bitmap per request, 4,000 tokens for the whole request, avoid
+  output over 256 tokens, single-turn only, no function calling, foreground only,
+  English and Korean validated
+- AICore enforces per-app quotas: handle `ErrorCode.BUSY` with exponential backoff;
+  `ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED` is a long-term (e.g. daily) quota
+- Hybrid is Experimental (`@OptIn(PublicPreviewAPI::class)`); the ML Kit Prompt API under it is beta
+
+## API facts verified on Nov 26, 2026 (second pass, Firebase hybrid docs)
+
+```kotlin
+// Gradle: firebase-ai comes from the BoM (35.2.0 -> 18.2.0). The on-device artifact is
+// NOT in the BoM: pin com.google.firebase:firebase-ai-ondevice:16.0.0-beta08 (betas only).
+
+// Model status: FirebaseAIOnDevice.checkStatus() -> OnDeviceModelStatus
+//   UNAVAILABLE | DOWNLOADABLE | DOWNLOADING | AVAILABLE
+// Download (the SDK never downloads on its own; start it early):
+FirebaseAIOnDevice.download().collect { status ->
+    // DownloadStatus.DownloadStarted(bytesToDownload) | DownloadInProgress(totalBytesDownloaded)
+    // | DownloadCompleted | DownloadFailed
+}
+
+// Text plus Bitmap:
+val response = model.generateContent(content { image(bitmap); text(prompt) })
+response.text; response.inferenceSource // ON_DEVICE or IN_CLOUD
+
+// Structured output on-device or hybrid: ONLY via @Generable data classes + KSP.
+// JsonSchema.obj(...) / responseSchema work only in ONLY_IN_CLOUD.
+@Serializable @Generable(description = "...")
+data class Header(@Guide(description = "...") val dateOfService: String /* ... */) { companion object }
+val result = model.generateObject(Header.firebaseAISchema(), prompt)
+val header: Header? = result.getObject()
+```
+
+- `OnDeviceConfig(mode, maxOutputTokens, modelOption = OnDeviceModelOption.STABLE)`;
+  `PREVIEW` (nano-v4-full) and `PREVIEW_FAST` need AICore developer preview enrollment.
+- On-device structured output needs extra build setup: the KSP plugin, the
+  `org.jetbrains.kotlin.plugin.serialization` plugin, `ksp("com.google.firebase:firebase-ai-ksp-processor:17.0.0")`
+  and `kotlinx-serialization-json`. Not added yet (needs the user's OK per working agreements).
+- Status, download and warm-up are Kotlin-only.
+
+Still to confirm in code (not stated on the pages): import packages for
+`FirebaseAIOnDevice`, `OnDeviceModelStatus`, `DownloadStatus`, `ErrorCode`,
+`PublicPreviewAPI` and `content { }`, the exception class thrown by `ONLY_ON_DEVICE`, and
+whether `modelName` may be omitted for `ONLY_ON_DEVICE`.
+
+## Commands
+
+```
+./gradlew assembleDebug
+./gradlew testDebugUnitTest
+./gradlew lintDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Working agreements
+
+- Commit in small steps with clear messages. Run unit tests before each commit.
+- Ask the user before adding a dependency that is not listed here, changing scope, or
+  cutting a feature.
+- Some steps need the user (Firebase console, physical phones, video). When you reach
+  one, stop and list the exact steps for them. They are collected in `docs/HANDOFF.md`.
+- Report honestly: say what you built, what you ran, and what you could not test
+  without a device.

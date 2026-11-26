@@ -1,0 +1,93 @@
+{
+  "_about": "Field names of the fillable ADA Dental Claim Form, 2019 version (J430 family), as distributed by Delta Dental. Names were read from the PDF's form fields; no values are included. Other insurers' copies of the same form may name fields differently, which is what the cloud template-mapping feature is for. Use this file as the built-in mapping and as the target schema for that feature.",
+  "template": {
+    "form": "ADA Dental Claim Form",
+    "version": "2019",
+    "fieldCount": 202,
+    "checkboxOnValue": "Yes",
+    "procedureRows": 10
+  },
+  "fields": {
+    "transaction.actualServices": {"pdf": "Check Box 1 Statement of Actual Services", "type": "checkbox", "box": "1", "rule": "always checked"},
+    "transaction.predetermination": {"pdf": "Check Box 1 Request for Predetermination/Preauthorization", "type": "checkbox", "box": "1", "rule": "never checked"},
+    "transaction.epsdt": {"pdf": "Check Box 1 EPSDT / Title XIX", "type": "checkbox", "box": "1", "rule": "never checked"},
+    "predeterminationNumber": {"pdf": "2 PredeterminationPreauthorization Number", "type": "text", "box": "2", "rule": "leave empty"},
+
+    "payer.selection": {"pdf": "Address List", "type": "choice", "box": "3", "rule": "insurer-specific dropdown; leave as the user set it in their blank form"},
+    "payer.address": {"pdf": "deltadentaladdress", "type": "text", "box": "3", "rule": "insurer-specific; leave as is"},
+
+    "otherCoverage.dental": {"pdf": "Check Box4", "type": "checkbox", "box": "4", "rule": "unchecked unless the user reports a second dental plan"},
+    "otherCoverage.medical": {"pdf": "Check Box5", "type": "checkbox", "box": "4", "rule": "unchecked unless reported"},
+    "otherCoverage.dateOfBirth": {"pdf": "6 Date of Birth MMDDCCYY", "type": "text", "box": "6"},
+    "otherCoverage.gender": {"pdf": {"M": "Check Box 7 M", "F": "Check Box 7 F", "U": "Check Box 7 U"}, "type": "checkboxGroup", "box": "7"},
+    "otherCoverage.subscriberId": {"pdf": "8 PolicyholderSubscriber ID Assigned by Plan", "type": "text", "box": "8"},
+    "otherCoverage.relationship": {"pdf": {"self": "Check Box 10 Self", "spouse": "Check Box 10 Spouse", "dependent": "Check Box 10 Dependent", "other": "Check Box 10 Other"}, "type": "checkboxGroup", "box": "10"},
+    "otherCoverage.planAddress": {"pdf": "11 Other Insurance CompanyDental Benefit Plan Name Address City State Zip Code", "type": "text", "box": "11"},
+
+    "subscriber.nameAndAddress": {"pdf": "12 PolicyholderSubscriber Name Last First Middle Initial Suffix Address City State Zip Code", "type": "multilineText", "box": "12", "format": "Last First\\nStreet\\nCity ST ZIP"},
+    "subscriber.dateOfBirth": {"pdf": "13 Date of Birth MMDDCCYY", "type": "text", "box": "13", "format": "MM/DD/YYYY"},
+    "subscriber.gender": {"pdf": {"M": "Check Box 14 M", "F": "Check Box 14 F", "U": "Check Box 14 U"}, "type": "checkboxGroup", "box": "14"},
+    "subscriber.id": {"pdf": "15 PolicyholderSubscriber ID (Assigned by Plan)", "type": "text", "box": "15"},
+    "subscriber.groupNumber": {"pdf": "16 Plan/Group Number", "type": "text", "box": "16"},
+    "subscriber.employer": {"pdf": "17 Employer Name", "type": "text", "box": "17"},
+
+    "patient.relationship": {"pdf": {"self": "Check Box 18 Self", "spouse": "Check Box 18 Spouse", "dependentChild": "Check Box 18 Dependent Child", "other": "Check Box 18 Other"}, "type": "checkboxGroup", "box": "18", "rule": "self only when the patient is the subscriber"},
+    "patient.nameAndAddress": {"pdf": "20 Name (Last, First Middle, Initial, Suffix), Address City State Zip Code", "type": "multilineText", "box": "20", "format": "Last First\\nStreet\\nCity ST ZIP"},
+    "patient.dateOfBirth": {"pdf": "21 Date of Birth (MM/DD/CC/YY)", "type": "text", "box": "21", "format": "MM/DD/YYYY"},
+    "patient.gender": {"pdf": {"M": "Check Box 22 M", "F": "Check Box 22 F", "U": "Check Box 22 U"}, "type": "checkboxGroup", "box": "22"},
+    "patient.accountNumber": {"pdf": "23 Patient ID/Account # (Assigned by Dentist)", "type": "text", "box": "23", "rule": "optional"},
+
+    "procedures[n].date": {"pdf": "24 Procedure Date MMDDCCYY{n}", "type": "text", "box": "24", "format": "MM/DD/YYYY", "n": "1..10"},
+    "procedures[n].areaOfOralCavity": {"pdf": "25 Area of Oral Cavity{n}", "type": "text", "box": "25", "n": "1..10", "rule": "leave empty in the MVP"},
+    "procedures[n].toothSystem": {"pdf": "26 Tooth System{n}", "type": "text", "box": "26", "n": "1..10", "rule": "leave empty in the MVP"},
+    "procedures[n].toothNumbers": {"pdf": "27 Tooth Numbers or Letters{n}", "type": "text", "box": "27", "n": "1..10", "rule": "fill only if the receipt shows a tooth number"},
+    "procedures[n].toothSurface": {"pdf": "28 Tooth Surface{n}", "type": "text", "box": "28", "n": "1..10", "rule": "leave empty in the MVP"},
+    "procedures[n].code": {"pdf": "29 Procedure Code{n}", "type": "text", "box": "29", "n": "1..10", "format": "D followed by four digits"},
+    "procedures[n].diagnosisPointer": {"pdf": "29a Diag Pointer{n}", "type": "text", "box": "29a", "n": "1..10", "rule": "leave empty"},
+    "procedures[n].quantity": {"pdf": "29b Qty{n}", "type": "text", "box": "29b", "n": "1..10", "rule": "leave empty unless the receipt shows a quantity"},
+    "procedures[n].description": {"pdf": "30 Description{n}", "type": "text", "box": "30", "n": "1..10", "rule": "as printed on the receipt"},
+    "procedures[n].fee": {"pdf": "31 Fee{n}", "type": "text", "box": "31", "n": "1..10", "format": "0.00"},
+    "otherFees": {"pdf": ["31 Fee31a Other Fees", "31 Fee31a Other Fees_2"], "type": "text", "box": "31a", "rule": "leave empty"},
+    "totalFee": {"pdf": "32 Total Fee", "type": "text", "box": "32", "format": "0.00"},
+
+    "missingTeeth[t]": {"pdf": "33. X{t}", "type": "checkbox", "box": "33", "t": "1..32", "rule": "leave unchecked"},
+    "diagnosisCodes": {"pdf": {"A": "A", "B": "B", "C": "C", "D": "D"}, "type": "text", "box": "34a", "rule": "leave empty"},
+    "remarks": {"pdf": "35 Remarks", "type": "text", "box": "35", "rule": "optional free text"},
+
+    "placeOfTreatment": {"pdf": "38 Place of Treatment", "type": "text", "box": "38", "rule": "default 11 (office)"},
+    "enclosures": {"pdf": "39 Y or N", "type": "text", "box": "39", "rule": "Y when the receipt is attached"},
+    "orthodontics": {"pdf": {"no": "Check Box 40 No (skip 41-42)", "yes": "Check box 40 Yes (Complete 41-42)"}, "type": "checkboxGroup", "box": "40", "rule": "no"},
+    "orthodontics.datePlaced": {"pdf": "41 Date Appliance Placed MM/DD/CC/YY", "type": "text", "box": "41", "rule": "leave empty"},
+    "orthodontics.months": {"pdf": "42 Months of Treatment", "type": "text", "box": "42", "rule": "leave empty"},
+    "prosthesisReplacement": {"pdf": {"no": "Check Box 43 No", "yes": "Check Box 43 Yes (Complete 44)"}, "type": "checkboxGroup", "box": "43", "rule": "leave both unchecked in the MVP"},
+    "prosthesis.priorDate": {"pdf": "44 Date of Prior Placement MMDDCCYY", "type": "text", "box": "44", "rule": "leave empty"},
+    "accident.type": {"pdf": {"occupational": "Check Box 45 - Occupational illness/injury", "auto": "Check Box 45 Auto accident", "other": "Check Box 45 Other accident"}, "type": "checkboxGroup", "box": "45", "rule": "all unchecked unless an accident is reported"},
+    "accident.date": {"pdf": "46 Date of Accident MMDDCCYY", "type": "text", "box": "46", "rule": "leave empty unless an accident is reported"},
+    "accident.state": {"pdf": "47. State", "type": "text", "box": "47", "rule": "leave empty unless an auto accident is reported"},
+
+    "billingDentist.nameAndAddress": {"pdf": "48 Name Address City State Zip Code", "type": "text", "box": "48", "rule": "always empty on patient-submitted claims"},
+    "billingDentist.npi": {"pdf": "49 NPI", "type": "text", "box": "49", "rule": "always empty"},
+    "billingDentist.license": {"pdf": "50 License Number", "type": "text", "box": "50", "rule": "always empty"},
+    "billingDentist.taxId": {"pdf": "51 SSN or TIN", "type": "text", "box": "51", "rule": "always empty; never collect"},
+    "billingDentist.phone": {"pdf": "52 Phone Number", "type": "text", "box": "52", "rule": "always empty"},
+    "billingDentist.additionalId": {"pdf": "52a Additional Provider ID", "type": "text", "box": "52a", "rule": "always empty"},
+
+    "treatingDentist.npi": {"pdf": "54 NPI", "type": "text", "box": "54", "format": "exactly 10 digits"},
+    "treatingDentist.license": {"pdf": "55 License Number", "type": "text", "box": "55"},
+    "treatingDentist.address": {"pdf": "56 - Treating Dentist Address, City, State, Zip Code", "type": "text", "box": "56"},
+    "treatingDentist.specialty": {"pdf": "56a Provider Specialty Code", "type": "text", "box": "56a", "rule": "leave empty"},
+    "treatingDentist.phone": {"pdf": "57. Phone Number", "type": "text", "box": "57"},
+    "treatingDentist.additionalId": {"pdf": "58 Additional Provider ID", "type": "text", "box": "58", "rule": "leave empty"}
+  },
+  "notFillable": {
+    "36": "Patient or guardian signature. The user signs by hand after printing.",
+    "37": "Subscriber signature directing payment to the dentist. Must stay unsigned when the patient already paid.",
+    "53": "Treating dentist signature. Left blank; the receipt is attached instead."
+  },
+  "notes": [
+    "Checkbox fields are on when their value is the name 'Yes' and off when 'Off'.",
+    "The row suffix {n} is appended with no separator, for example '29 Procedure Code1'.",
+    "This form has no text field for the treating dentist's name. Keep the name in app data for display only.",
+    "Field names contain irregular spacing and punctuation. Match them exactly."
+  ]
+}

@@ -1,0 +1,64 @@
+package org.syntheticdreams.dentalclaimfiller.ui.components
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/**
+ * Outline icons from the design source (24-unit grid, 1.8 stroke). They are drawn in
+ * black and tinted by Icon(), so they take LocalContentColor or an explicit tint.
+ */
+object DcIcons {
+    val Lock: ImageVector by lazy {
+        strokeIcon(
+            "Lock",
+            "M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z",
+            "M8 11V8a4 4 0 0 1 8 0v3",
+        )
+    }
+    val ShieldCheck: ImageVector by lazy {
+        strokeIcon(
+            "ShieldCheck",
+            "M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z",
+            "M9 12l2 2 4-4",
+        )
+    }
+    val Camera: ImageVector by lazy {
+        strokeIcon(
+            "Camera",
+            "M4 8h3l2-3h6l2 3h3v11H4z",
+            "M15.5 13a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0z",
+        )
+    }
+    val Person: ImageVector by lazy {
+        strokeIcon(
+            "Person",
+            "M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0z",
+            "M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5",
+        )
+    }
+
+    private fun strokeIcon(name: String, vararg paths: String): ImageVector =
+        ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            paths.forEach { d ->
+                addPath(
+                    pathData = addPathNodes(d),
+                    fill = null,
+                    stroke = SolidColor(Color.Black),
+                    strokeLineWidth = 1.8f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }.build()
+}

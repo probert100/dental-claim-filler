@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground: white tooth with a navy check mark.
+     The 108dp canvas keeps the artwork inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.72"
+        android:scaleY="0.72"
+        android:translateX="18"
+        android:translateY="16.56">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M32,16C21,16 14,25 14,37c0,10 4,16 6,25 2,10 3,26 11,26s7,-21 19,-21 11,21 19,21 9,-16 11,-26c2,-9 6,-15 6,-25 0,-12 -7,-21 -18,-21 -8,0 -12,4 -18,4s-10,-4 -18,-4z" />
+        <path
+            android:pathData="M35,41l11,11 19,-21"
+            android:strokeColor="#10243A"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

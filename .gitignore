@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+*.apk
+*.aab
+
+# Secrets: never commit
+google-services.json
+*.jks
+*.keystore
+keystore.properties
+.env
+*.debug-token
+
+# Private or licensed material: never commit
+# Real receipts, filled forms, and the ADA claim form PDF stay out of the repo.
+*.pdf
+private/
+samples-private/

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window theme only; the UI is themed in Compose (ui/theme). -->
+    <style name="Theme.DentalClaimFiller" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+    </style>
+
+    <color name="ground">#F3F5F7</color>
+</resources>

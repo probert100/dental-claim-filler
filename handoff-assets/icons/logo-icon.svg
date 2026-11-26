@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Dental Claim Filler logo: a white tooth with a check mark">
+  <rect width="512" height="512" rx="120" fill="#1F5FBF"/>
+  <g transform="translate(71 63.6) scale(3.7)" fill="none">
+    <path d="M32 16C21 16 14 25 14 37c0 10 4 16 6 25 2 10 3 26 11 26s7-21 19-21 11 21 19 21 9-16 11-26c2-9 6-15 6-25 0-12-7-21-18-21-8 0-12 4-18 4s-10-4-18-4z" fill="#FFFFFF"/>
+    <path d="M35 41l11 11 19-21" stroke="#10243A" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

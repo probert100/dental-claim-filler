@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where your data goes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F5FBF}a:hover{color:#174A96}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 14px; background: #F3F5F7; color: #10243A; font-family: Inter, system-ui, sans-serif">
+  <header style="display: flex; align-items: center; gap: 8px">
+    <a href="Main.dc.html" aria-label="Back to claims" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #10243A">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Where your data goes</h1>
+  </header>
+
+  <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #10243A; color: #FFFFFF">
+    <span style="display: flex; flex-direction: column; gap: 3px">
+      <span style="font-size: 13px; color: #D5DEE8">On-device model</span>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700">Ready on this phone</span>
+    </span>
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"></rect><path d="M10 12l1.5 1.5L14 11"></path></svg>
+  </div>
+
+  <section style="display: flex; flex-direction: column; border-radius: 14px; background: #FFFFFF; border: 1px solid #D9DFE6">
+    <div style="display: flex; flex-direction: column; gap: 5px; padding: 13px 16px; border-bottom: 1px solid #E6EAEF">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Reading the receipt</h2>
+        <span style="padding: 3px 9px; border-radius: 8px; background: #EAF1FB; color: #1F5FBF; font-size: 12px; font-weight: 600; white-space: nowrap">This phone</span>
+      </div>
+      <span style="font-size: 13px; line-height: 1.4; color: #55616D">The photo never leaves the phone.</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 5px; padding: 13px 16px; border-bottom: 1px solid #E6EAEF">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Explaining a procedure</h2>
+        <span style="padding: 3px 9px; border-radius: 8px; background: #EAF1FB; color: #1F5FBF; font-size: 12px; font-weight: 600; white-space: nowrap">Phone first</span>
+      </div>
+      <span style="font-size: 13px; line-height: 1.4; color: #55616D">If the phone can't answer, only the procedure code and description go to the cloud.</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 5px; padding: 13px 16px; border-bottom: 1px solid #E6EAEF">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Matching a new claim form</h2>
+        <span style="padding: 3px 9px; border-radius: 8px; background: #FFF1E3; color: #9A4508; font-size: 12px; font-weight: 600; white-space: nowrap">Cloud</span>
+      </div>
+      <span style="font-size: 13px; line-height: 1.4; color: #55616D">Only the blank form's field names are sent. None of your details.</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 5px; padding: 13px 16px">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Checking and filling the form</h2>
+        <span style="padding: 3px 9px; border-radius: 8px; background: #E6EAEF; color: #10243A; font-size: 12px; font-weight: 600; white-space: nowrap">No AI</span>
+      </div>
+      <span style="font-size: 13px; line-height: 1.4; color: #55616D">Done by fixed rules on the phone.</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; border-radius: 14px; background: #FFFFFF; border: 1px solid #D9DFE6">
+    <label for="del" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 16px; border-bottom: 1px solid #E6EAEF; font-size: 15px; font-weight: 500">
+      <span>Delete receipt photo after the PDF is made</span>
+      <input id="del" type="checkbox" checked style="width: 22px; height: 22px; accent-color: #1F5FBF">
+    </label>
+    <label for="sim" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 16px; font-size: 15px; font-weight: 500">
+      <span>Demo: act as a phone with no on-device model</span>
+      <input id="sim" type="checkbox" style="width: 22px; height: 22px; accent-color: #9A4508">
+    </label>
+  </section>
+
+  <a href="Consent.dc.html" style="margin-top: auto; display: flex; align-items: center; justify-content: center; height: 44px; font-size: 15px; font-weight: 500">See the cloud consent prompt</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
