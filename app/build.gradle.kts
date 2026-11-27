@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.firebase.ai.ondevice)
     ksp(libs.firebase.ai.ksp.processor)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.pdfbox.android)
     debugImplementation(libs.firebase.appcheck.debug)
     releaseImplementation(libs.firebase.appcheck.playintegrity)
 

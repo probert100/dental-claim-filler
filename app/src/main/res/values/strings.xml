@@ -78,4 +78,17 @@
     <string name="dentist_license">License number (box 55)</string>
     <string name="dentist_npi">NPI (box 54)</string>
     <string name="dentist_remove">Remove this dentist</string>
+
+    <string name="form_card_none_title">No claim form yet</string>
+    <string name="form_card_none_body">Import the blank, fillable claim form PDF from your insurer\'s website.</string>
+    <string name="form_card_title">Claim form imported</string>
+    <string name="form_card_full">ADA %1$s version · %2$d fields matched</string>
+    <string name="form_card_partial">%1$d of %2$d fields match. This form may be a different version.</string>
+    <string name="form_import">Import</string>
+    <string name="form_replace">Replace</string>
+    <string name="form_checking">Checking the form…</string>
+    <string name="form_error_not_pdf">That file is not a PDF the app can read.</string>
+    <string name="form_error_password">That PDF is password protected. Use a copy without a password.</string>
+    <string name="form_error_no_fields">That PDF has no fillable fields. Use the fillable claim form from your insurer.</string>
+    <string name="form_error_other">Could not import that file. Try again.</string>
 </resources>

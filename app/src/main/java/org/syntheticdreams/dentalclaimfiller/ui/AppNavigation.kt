@@ -16,6 +16,7 @@ import org.syntheticdreams.dentalclaimfiller.BuildConfig
 import org.syntheticdreams.dentalclaimfiller.DentalClaimApp
 import org.syntheticdreams.dentalclaimfiller.data.ProfileState
 import org.syntheticdreams.dentalclaimfiller.ui.debug.ExtractDebugScreen
+import org.syntheticdreams.dentalclaimfiller.ui.debug.PdfTestScreen
 import org.syntheticdreams.dentalclaimfiller.ui.home.HomeScreen
 import org.syntheticdreams.dentalclaimfiller.ui.profile.DentistScreen
 import org.syntheticdreams.dentalclaimfiller.ui.profile.FamilyMemberScreen
@@ -28,6 +29,7 @@ sealed interface Route {
     @Serializable data class FamilyMember(val id: String?) : Route
     @Serializable data class Dentist(val id: String?) : Route
     @Serializable data object ExtractDebug : Route
+    @Serializable data object PdfTest : Route
 }
 
 private val stackSaver = Saver<List<Route>, String>(
@@ -77,11 +79,15 @@ fun AppNavigation(app: DentalClaimApp) {
                 onBack = ::pop,
                 onEditFamilyMember = { push(Route.FamilyMember(it)) },
                 onEditDentist = { push(Route.Dentist(it)) },
+                template = app.claimFormTemplate,
             )
             is Route.FamilyMember -> FamilyMemberScreen(app.profileRepository, route.id, onDone = ::pop)
             is Route.Dentist -> DentistScreen(app.profileRepository, route.id, onDone = ::pop)
             Route.ExtractDebug -> if (BuildConfig.DEBUG) {
-                ExtractDebugScreen(app.claimAi, app.onDeviceModel, onBack = ::pop)
+                ExtractDebugScreen(app.claimAi, app.onDeviceModel, onBack = ::pop, onOpenPdfTest = { push(Route.PdfTest) })
+            }
+            Route.PdfTest -> if (BuildConfig.DEBUG) {
+                PdfTestScreen(app, onBack = ::pop)
             }
         }
     }

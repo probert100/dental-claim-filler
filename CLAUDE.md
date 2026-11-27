@@ -48,7 +48,7 @@ Read these before writing code:
 - Firebase App Check: Play Integrity in release, debug provider in debug builds
 - KSP, kotlinx.serialization and `firebase-ai-ksp-processor` for on-device structured output
 - Fonts: Inter and Space Grotesk variable fonts in `res/font` (SIL OFL, texts in `third_party/fonts`)
-- PdfBox-Android (Apache-2.0) to fill the PDF's existing form fields
+- PdfBox-Android 2.0.27.0 (Apache-2.0, pulls in Bouncy Castle, MIT-style) to fill the PDF's existing form fields
 - DataStore or Room for the profile, with files encrypted by an Android Keystore key
 - Coroutines and Flow; JUnit for unit tests
 
@@ -151,6 +151,15 @@ Read with `javap` from firebase-ai 18.2.0 and firebase-ai-ondevice 16.0.0-beta08
   `FirebaseClaimAi` reads them by reflection; the values are in `ai/AiCoreErrorCodes.kt`.
 - With no on-device model (emulator), `ONLY_ON_DEVICE` throws
   `FirebaseAIOnDeviceNotAvailableException`, and `checkStatus()` returns `UNAVAILABLE`.
+
+## PDF facts confirmed on Nov 27, 2026
+
+- The 2019 form (Delta Dental copy) has no `/DR` font resources, yet its fields' `/DA` name
+  `/Helvetica` and `/ZapfDingbatsITC`. `PdfForms.ensureFont` adds Helvetica under the missing name.
+- It sets `NeedAppearances` true. PdfBox then skips building appearance streams, and print
+  previews and non-interactive renderers show empty fields. `PdfForms.fill` sets it to false first.
+- Checkboxes switch between `/Yes` and `/Off`. Boxes 12 and 20 are the only multiline fields.
+- Standard Helvetica draws Latin-1 only; `PdfForms.fitText` strips other accents or uses "?".
 
 ## Commands
 

@@ -39,3 +39,7 @@ Apache-2.0. See [LICENSE](LICENSE).
 The bundled fonts, Inter and Space Grotesk (from [Google Fonts](https://github.com/google/fonts)),
 are under the SIL Open Font License 1.1. Their licence texts are in
 [third_party/fonts](third_party/fonts).
+
+PDF form filling uses [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android)
+(Apache-2.0), which depends on [Bouncy Castle](https://www.bouncycastle.org/licence.html)
+(MIT-style licence).

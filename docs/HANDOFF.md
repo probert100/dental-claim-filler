@@ -54,6 +54,23 @@ address on the form; gender "U" is labelled "Unspecified". The "Claim form impor
 comes with M3. Checked on the Android 17 emulator: details survive a force-stop, and the
 stored file contains none of the entered names, IDs, dates or JSON keys. 82 unit tests pass.
 
+Nov 27, 2026: **M3 done on a test template; the real blank form is still needed.**
+The user imports their blank form with the system file picker (`pdf/ClaimFormTemplate`); the
+app copies it to app-private storage and counts mapped fields it contains (card on Your
+details: "ADA 2019 version · 202 fields matched"). `pdf/ClaimFormValues` (pure, unit tested)
+turns claim data into field values and enforces the section 7 auto rules; `pdf/PdfForms`
+(the only PdfBox code) fills the existing fields and builds appearance streams. Filled forms
+are sealed with the Keystore key (`data/FilledForms`); a plain copy is written to
+`cache/shared/` only to share, open or print (FileProvider), and is deleted at next start.
+A debug-only "PDF fill test" screen (from the extraction test screen) fills the saved profile
+with made-up rows D9901 to D9910. Checked on the Android 17 emulator: import, 10-row fill,
+the Android PDF viewer, the print preview, and a macOS render all show text, checkboxes and
+all ten rows. No blank copy of the form was at hand, so the test used a template with the
+form's field layout only (names, positions, flags; no artwork, no values), kept in the
+gitignored `samples-private/`. Still to do:
+import the real blank form on the Pixel and check the fill against the printed form artwork.
+Debug APK is about 29 MB (PdfBox and Bouncy Castle); minify in M6 if size matters.
+
 The original handoff contains:
 
 | Path | What it is |

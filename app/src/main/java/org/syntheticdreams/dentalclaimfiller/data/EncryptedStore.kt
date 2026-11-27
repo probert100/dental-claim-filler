@@ -7,6 +7,17 @@ import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
+/** Writes to a synced temporary file, then moves it over [file], so readers see old or new, never half. */
+fun writeAtomically(file: File, bytes: ByteArray) {
+    file.parentFile?.mkdirs()
+    val temp = File(file.parentFile, "${file.name}.tmp")
+    FileOutputStream(temp).use { out ->
+        out.write(bytes)
+        out.fd.sync()
+    }
+    Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+}
+
 /** What a read found. Values are never logged. */
 sealed interface StoreRead<out T> {
     data object Missing : StoreRead<Nothing>
@@ -40,14 +51,7 @@ class EncryptedStore<T>(
     }
 
     fun write(value: T) {
-        val sealed = box.seal(json.encodeToString(serializer, value).encodeToByteArray(), associatedData)
-        file.parentFile?.mkdirs()
-        val temp = File(file.parentFile, "${file.name}.tmp")
-        FileOutputStream(temp).use { out ->
-            out.write(sealed)
-            out.fd.sync()
-        }
-        Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(file, box.seal(json.encodeToString(serializer, value).encodeToByteArray(), associatedData))
     }
 
     companion object {

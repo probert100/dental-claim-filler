@@ -20,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.syntheticdreams.dentalclaimfiller.R
 import org.syntheticdreams.dentalclaimfiller.data.Gender
+import org.syntheticdreams.dentalclaimfiller.pdf.ClaimFormTemplate
 import org.syntheticdreams.dentalclaimfiller.data.ProfileRepository
 import org.syntheticdreams.dentalclaimfiller.data.ProfileState
 import org.syntheticdreams.dentalclaimfiller.data.Relationship
@@ -50,6 +51,7 @@ fun ProfileScreen(
     onBack: () -> Unit,
     onEditFamilyMember: (id: String?) -> Unit,
     onEditDentist: (id: String?) -> Unit,
+    template: ClaimFormTemplate,
 ) {
     val state by repository.state.collectAsState()
     val ready = state as? ProfileState.Ready ?: return LoadingScreen()
@@ -173,6 +175,8 @@ fun ProfileScreen(
             }
             CardAddButton(stringResource(R.string.profile_add_dentist)) { onEditDentist(null) }
         }
+
+        ClaimFormCard(template)
 
         Spacer(Modifier.height(6.dp))
         Column {

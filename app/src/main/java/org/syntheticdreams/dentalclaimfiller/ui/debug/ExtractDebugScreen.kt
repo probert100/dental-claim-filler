@@ -64,7 +64,7 @@ private val prettyJson = Json { prettyPrint = true }
  * shown on screen, never logged. Replaced by the real flow in M4.
  */
 @Composable
-fun ExtractDebugScreen(ai: ClaimAi, model: OnDeviceModel, onBack: () -> Unit) {
+fun ExtractDebugScreen(ai: ClaimAi, model: OnDeviceModel, onBack: () -> Unit, onOpenPdfTest: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -109,6 +109,7 @@ fun ExtractDebugScreen(ai: ClaimAi, model: OnDeviceModel, onBack: () -> Unit) {
     ) {
         Row {
             TextButton(onClick = onBack) { Text("Back") }
+            TextButton(onClick = onOpenPdfTest) { Text("PDF fill test") }
         }
         Text("Extraction test", style = MaterialTheme.typography.headlineSmall, color = DcColors.Ink)
         Text(
