@@ -33,6 +33,15 @@ Check debug token registered for the emulator, Play Integrity registered (App Ch
 Structured-output build pieces added (KSP, serialization, firebase-ai-ksp-processor) with
 the receipt schema classes in `extract/`. Inter and Space Grotesk bundled.
 
+Nov 27, 2026: **M1 code done, device test pending.** `ClaimAi` and `FirebaseClaimAi`
+(`ONLY_ON_DEVICE`, temperature 0, 256 output tokens, BUSY backoff 1/2/4 s), model status and
+download at startup (`OnDeviceModel`), image prep (EXIF upright, manual quarter turns, long
+edge 1,600 px), prompts, `ReceiptParser` (code filter, money, dates, total check) with 46
+unit tests, and a debug-only extraction screen opened from either receipt button on Home.
+On the Android 17 emulator: status `UNAVAILABLE`, both requests fail cleanly with
+`ModelUnavailable`. Not done yet: cropping to the paper (manual rotate only). A fictional
+Avery receipt and its generator are in `samples-private/` (gitignored) for printing.
+
 The original handoff contains:
 
 | Path | What it is |

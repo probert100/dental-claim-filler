@@ -141,9 +141,16 @@ Read with `javap` from firebase-ai 18.2.0 and firebase-ai-ondevice 16.0.0-beta08
   `FirebaseAIOnDeviceInvalidRequestException`, `FirebaseAIOnDeviceUnknownException` in
   `com.google.firebase.ai.type`.
 
-Still to confirm in code: where `ErrorCode.BUSY` surfaces (no `ErrorCode` class in
-firebase-ai; likely the ML Kit layer under it), and whether `modelName` may be omitted for
-`ONLY_ON_DEVICE`.
+- `generativeModel(modelName, ..., onDeviceConfig)`: `modelName` is required in every mode,
+  including `ONLY_ON_DEVICE`. We pass `gemini-3.8-flash` (stable, no billing needed, per the
+  models page on Nov 27, 2026).
+- `OnDeviceConfig(mode, maxOutputTokens, temperature, topK, seed, candidateCount, modelOption, enableThinking)`.
+- `BUSY` and the quota codes are ML Kit's `com.google.mlkit.genai.common.GenAiException.errorCode`
+  (genai-common 1.0.0-beta5), wrapped in the Firebase exceptions. That class and
+  `DownloadStatus.DownloadFailed.exception`'s type are not on the compile classpath, so
+  `FirebaseClaimAi` reads them by reflection; the values are in `ai/AiCoreErrorCodes.kt`.
+- With no on-device model (emulator), `ONLY_ON_DEVICE` throws
+  `FirebaseAIOnDeviceNotAvailableException`, and `checkStatus()` returns `UNAVAILABLE`.
 
 ## Commands
 

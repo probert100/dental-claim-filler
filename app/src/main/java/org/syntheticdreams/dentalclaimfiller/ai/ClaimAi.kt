@@ -1,0 +1,72 @@
+package org.syntheticdreams.dentalclaimfiller.ai
+
+import android.graphics.Bitmap
+import kotlinx.coroutines.flow.Flow
+import org.syntheticdreams.dentalclaimfiller.extract.ProcedureLines
+import org.syntheticdreams.dentalclaimfiller.extract.ReceiptHeader
+
+/**
+ * Every model call in the app goes through this interface. [FirebaseClaimAi] is the only
+ * implementation and the only file that touches the Firebase AI Logic SDK, so an SDK
+ * change stays in one place. Implementations never log prompts, images or answers.
+ */
+interface ClaimAi {
+    /** Whether the on-device model can be used right now. */
+    suspend fun onDeviceStatus(): OnDeviceStatus
+
+    /** Starts the on-device model download. The SDK never downloads it on its own. */
+    fun downloadOnDeviceModel(): Flow<ModelDownload>
+
+    /** Request 1 of receipt extraction, on this phone only. */
+    suspend fun extractHeader(receipt: Bitmap): AiResult<ReceiptHeader>
+
+    /** Request 2 of receipt extraction, on this phone only. */
+    suspend fun extractProcedures(receipt: Bitmap): AiResult<ProcedureLines>
+}
+
+enum class OnDeviceStatus {
+    /** app/google-services.json is missing, so Firebase never started. */
+    FirebaseNotConfigured,
+    Unavailable,
+    Downloadable,
+    Downloading,
+    Available,
+}
+
+sealed interface ModelDownload {
+    data class Started(val bytesToDownload: Long) : ModelDownload
+    data class InProgress(val bytesDownloaded: Long) : ModelDownload
+    data object Completed : ModelDownload
+    data class Failed(val failure: AiFailure) : ModelDownload
+}
+
+/** Which path produced an answer. Shown in the UI as "Read on this phone" or "Read in the cloud". */
+enum class AnsweredBy { OnDevice, Cloud }
+
+sealed interface AiResult<out T> {
+    data class Success<T>(val value: T, val answeredBy: AnsweredBy, val elapsedMillis: Long) : AiResult<T>
+    data class Failure(val failure: AiFailure) : AiResult<Nothing>
+}
+
+/**
+ * Why a call failed. [detail] names the exception type and error code only, never a
+ * message, because SDK messages can echo model output.
+ */
+data class AiFailure(val kind: Kind, val detail: String? = null) {
+    enum class Kind {
+        FirebaseNotConfigured,
+        /** No on-device model on this phone, or it is not downloaded yet. */
+        ModelUnavailable,
+        /** Still BUSY after the retries. */
+        Busy,
+        /** The long-term (e.g. daily) on-device quota is used up. */
+        QuotaExceeded,
+        /** On-device inference only runs while the app is in the foreground. */
+        BackgroundBlocked,
+        /** The image plus prompt is over the on-device request limit. */
+        RequestTooLarge,
+        /** The model answered, but not with an object matching the schema. */
+        NoUsableAnswer,
+        Unknown,
+    }
+}
