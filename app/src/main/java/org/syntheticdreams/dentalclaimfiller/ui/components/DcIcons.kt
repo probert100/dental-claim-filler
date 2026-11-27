@@ -42,6 +42,18 @@ object DcIcons {
         )
     }
 
+    val Back: ImageVector by lazy { strokeIcon("Back", "M15 5l-7 7 7 7") }
+    val Plus: ImageVector by lazy { strokeIcon("Plus", "M12 5v14", "M5 12h14") }
+    val ChevronRight: ImageVector by lazy { strokeIcon("ChevronRight", "M9 5l7 7-7 7") }
+    val Alert: ImageVector by lazy {
+        strokeIcon(
+            "Alert",
+            "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0z",
+            "M12 7.5v5.5",
+            "M12 16.5h.01",
+        )
+    }
+
     private fun strokeIcon(name: String, vararg paths: String): ImageVector =
         ImageVector.Builder(
             name = name,

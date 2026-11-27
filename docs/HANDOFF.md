@@ -42,6 +42,18 @@ On the Android 17 emulator: status `UNAVAILABLE`, both requests fail cleanly wit
 `ModelUnavailable`. Not done yet: cropping to the paper (manual rotate only). A fictional
 Avery receipt and its generator are in `samples-private/` (gitignored) for printing.
 
+Nov 27, 2026: **M2 done** (started before the M1 device test, at the user's request). The
+profile (subscriber, family members, saved dentists) is one JSON file, `files/profile.bin`,
+sealed with AES-256-GCM under a non-exportable Android Keystore key (`data/SecretBox.kt`,
+`data/EncryptedStore.kt`, atomic writes). Backup and device transfer are already off. If the
+file cannot be opened (key lost), the app starts empty and says so. Screens: Your details,
+family member editor, saved-dentist editor, with a discard prompt for unsaved changes and
+`validate/FieldRules` (dates, state, ZIP, NPI). No new dependencies; navigation is a small
+saveable back stack in `ui/AppNavigation.kt`. Decisions: family members use the subscriber's
+address on the form; gender "U" is labelled "Unspecified". The "Claim form imported" card
+comes with M3. Checked on the Android 17 emulator: details survive a force-stop, and the
+stored file contains none of the entered names, IDs, dates or JSON keys. 82 unit tests pass.
+
 The original handoff contains:
 
 | Path | What it is |

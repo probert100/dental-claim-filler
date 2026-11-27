@@ -50,6 +50,7 @@ fun HomeScreen(
     onOpenPrivacy: () -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    subscriberName: String? = null,
 ) {
     Column(
         modifier = modifier
@@ -64,7 +65,7 @@ fun HomeScreen(
         NewClaimCard(onPhotographReceipt, onChooseFromGallery)
         RecentClaimsEmpty()
         Spacer(Modifier.weight(1f))
-        ProfileRow(onOpenProfile)
+        ProfileRow(onOpenProfile, subscriberName)
     }
 }
 
@@ -188,7 +189,7 @@ private fun RecentClaimsEmpty() {
 }
 
 @Composable
-private fun ProfileRow(onOpenProfile: () -> Unit) {
+private fun ProfileRow(onOpenProfile: () -> Unit, subscriberName: String?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -204,7 +205,12 @@ private fun ProfileRow(onOpenProfile: () -> Unit) {
             Icon(DcIcons.Person, contentDescription = null, tint = DcColors.Ink, modifier = Modifier.size(20.dp))
             Text(stringResource(R.string.home_profile_row), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = DcColors.Ink)
         }
-        Text(stringResource(R.string.home_profile_not_set_up), style = MaterialTheme.typography.bodySmall, color = DcColors.Muted)
+        Text(
+            subscriberName ?: stringResource(R.string.home_profile_not_set_up),
+            style = MaterialTheme.typography.bodySmall,
+            color = DcColors.Muted,
+            maxLines = 1,
+        )
     }
 }
 

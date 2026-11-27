@@ -16,4 +16,66 @@
     <string name="home_empty_body">Claims you start appear here, so you can finish a draft or share a form again.</string>
     <string name="home_profile_row">Profile and claim form</string>
     <string name="home_profile_not_set_up">Not set up</string>
+
+    <string name="back">Back</string>
+    <string name="save">Save</string>
+    <string name="discard_title">Discard your changes?</string>
+    <string name="discard_body">What you typed on this screen has not been saved.</string>
+    <string name="discard_confirm">Discard</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="cancel">Cancel</string>
+    <string name="save_failed">Could not save on this phone. Try again.</string>
+    <string name="fix_fields">Fix the highlighted fields to save.</string>
+    <string name="required">Required.</string>
+
+    <string name="gender_label">Gender</string>
+    <string name="gender_m">Male</string>
+    <string name="gender_f">Female</string>
+    <string name="gender_u">Unspecified</string>
+    <string name="first_name">First name</string>
+    <string name="last_name">Last name</string>
+    <string name="date_of_birth">Date of birth</string>
+
+    <string name="profile_title">Your details</string>
+    <string name="profile_caption">Entered once, kept on this phone</string>
+    <string name="profile_reset_notice">Your saved details could not be opened on this phone, so they were cleared. Please enter them again.</string>
+    <string name="profile_subscriber_first">First name (box 12)</string>
+    <string name="profile_subscriber_last">Last name</string>
+    <string name="profile_subscriber_id">Subscriber ID</string>
+    <string name="profile_group">Group number</string>
+    <string name="profile_employer">Employer</string>
+    <string name="profile_gender">Gender (box 14)</string>
+    <string name="profile_street">Street address</string>
+    <string name="profile_city">City</string>
+    <string name="profile_state">State</string>
+    <string name="profile_zip">ZIP code</string>
+    <string name="profile_family">Covered family members</string>
+    <string name="profile_add_family">Add a family member</string>
+    <string name="profile_dentists">Saved dentists</string>
+    <string name="profile_add_dentist">Add a dentist</string>
+    <string name="profile_dentist_no_npi">No NPI yet</string>
+    <string name="profile_save">Save details</string>
+
+    <string name="relationship_label">Relationship to subscriber (box 18)</string>
+    <string name="relationship_spouse">Spouse</string>
+    <string name="relationship_dependent_child">Dependent child</string>
+    <string name="relationship_other">Other</string>
+    <string name="family_title_new">Add a family member</string>
+    <string name="family_title_edit">Family member</string>
+    <string name="family_caption">Uses the subscriber\'s address on the form</string>
+    <string name="family_remove">Remove from profile</string>
+    <string name="family_remove_title">Remove %1$s?</string>
+    <string name="family_remove_body">Claims you already made for them are not changed.</string>
+    <string name="remove">Remove</string>
+
+    <string name="dentist_title_new">Add a dentist</string>
+    <string name="dentist_title_edit">Dentist</string>
+    <string name="dentist_caption">Filled into boxes 54 to 57 of the form</string>
+    <string name="dentist_name">Practice or dentist name</string>
+    <string name="dentist_address">Address (box 56)</string>
+    <string name="dentist_address_hint">Street, City, ST ZIP</string>
+    <string name="dentist_phone">Phone (box 57)</string>
+    <string name="dentist_license">License number (box 55)</string>
+    <string name="dentist_npi">NPI (box 54)</string>
+    <string name="dentist_remove">Remove this dentist</string>
 </resources>
