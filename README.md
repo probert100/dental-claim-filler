@@ -35,3 +35,7 @@ in the app.
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+The bundled fonts, Inter and Space Grotesk (from [Google Fonts](https://github.com/google/fonts)),
+are under the SIL Open Font License 1.1. Their licence texts are in
+[third_party/fonts](third_party/fonts).

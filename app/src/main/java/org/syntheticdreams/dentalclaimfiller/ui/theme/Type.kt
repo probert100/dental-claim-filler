@@ -2,16 +2,27 @@ package org.syntheticdreams.dentalclaimfiller.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import org.syntheticdreams.dentalclaimfiller.R
 
-// The design uses Space Grotesk for headings and Inter for body text (both SIL OFL).
-// The font files are not bundled yet; until they are in res/font, both fall back to the
-// system sans-serif. Swap these two values when the files land.
-val HeadingFont: FontFamily = FontFamily.SansSerif
-val BodyFont: FontFamily = FontFamily.SansSerif
+// Space Grotesk for headings, Inter for body text. Both are variable fonts from
+// github.com/google/fonts under the SIL Open Font License; the licence texts are in
+// third_party/fonts. Each weight the design uses is one instance of the variable font.
+private fun variableFamily(resId: Int, vararg weights: FontWeight) = FontFamily(
+    weights.map { weight ->
+        Font(resId, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+    },
+)
+
+val HeadingFont: FontFamily = variableFamily(R.font.space_grotesk, FontWeight.Medium, FontWeight.Bold)
+val BodyFont: FontFamily = variableFamily(
+    R.font.inter, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold,
+)
 
 val DcTypography = Typography(
     // Home title

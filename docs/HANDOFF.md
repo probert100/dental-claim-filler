@@ -25,7 +25,13 @@ Nov 26, 2026: **M0 done.** `assembleDebug`, `testDebugUnitTest` and `lintDebug` 
 app opens to the first-run Home screen (checked on an Android 17 emulator). Firebase is
 wired but off until `app/google-services.json` exists. Toolchain: AGP 9.5.3 (built-in
 Kotlin), Gradle 9.6.0, Kotlin 2.4.21, compileSdk 37.2 (AndroidX now requires 37.1+),
-targetSdk 36, JDK 17. Fonts are not bundled yet (system sans-serif stands in).
+targetSdk 36, JDK 17.
+
+Nov 27, 2026: Firebase project created; `google-services.json` in `app/` (gitignored), App
+Check debug token registered for the emulator, Play Integrity registered (App Check is
+**not enforced**; decide in M6, since a sideloaded judge APK may fail Play Integrity).
+Structured-output build pieces added (KSP, serialization, firebase-ai-ksp-processor) with
+the receipt schema classes in `extract/`. Inter and Space Grotesk bundled.
 
 The original handoff contains:
 

@@ -46,6 +46,8 @@ Read these before writing code:
 - Kotlin, Jetpack Compose (Material 3), single activity, `minSdk 26`
 - Firebase AI Logic: `firebase-ai` plus `firebase-ai-ondevice` (look up current versions)
 - Firebase App Check: Play Integrity in release, debug provider in debug builds
+- KSP, kotlinx.serialization and `firebase-ai-ksp-processor` for on-device structured output
+- Fonts: Inter and Space Grotesk variable fonts in `res/font` (SIL OFL, texts in `third_party/fonts`)
 - PdfBox-Android (Apache-2.0) to fill the PDF's existing form fields
 - DataStore or Room for the profile, with files encrypted by an Android Keystore key
 - Coroutines and Flow; JUnit for unit tests
@@ -116,15 +118,32 @@ val header: Header? = result.getObject()
 
 - `OnDeviceConfig(mode, maxOutputTokens, modelOption = OnDeviceModelOption.STABLE)`;
   `PREVIEW` (nano-v4-full) and `PREVIEW_FAST` need AICore developer preview enrollment.
-- On-device structured output needs extra build setup: the KSP plugin, the
-  `org.jetbrains.kotlin.plugin.serialization` plugin, `ksp("com.google.firebase:firebase-ai-ksp-processor:17.0.0")`
-  and `kotlinx-serialization-json`. Not added yet (needs the user's OK per working agreements).
+- On-device structured output build setup is in place (Nov 27): KSP 2.3.14, the
+  `org.jetbrains.kotlin.plugin.serialization` plugin, `firebase-ai-ksp-processor` 17.0.0 and
+  `kotlinx-serialization-json` 1.13.0. The schema classes are in `extract/ReceiptSchema.kt`.
 - Status, download and warm-up are Kotlin-only.
 
-Still to confirm in code (not stated on the pages): import packages for
-`FirebaseAIOnDevice`, `OnDeviceModelStatus`, `DownloadStatus`, `ErrorCode`,
-`PublicPreviewAPI` and `content { }`, the exception class thrown by `ONLY_ON_DEVICE`, and
-whether `modelName` may be omitted for `ONLY_ON_DEVICE`.
+## API facts confirmed from the SDK binaries (Nov 27, 2026)
+
+Read with `javap` from firebase-ai 18.2.0 and firebase-ai-ondevice 16.0.0-beta08:
+
+- `@Generable`, `@Guide`: `com.google.firebase.ai.annotations`. `@Guide` also takes
+  `minimum`, `maximum`, `minItems`, `maxItems`, `format`, `enumValues`.
+- KSP generates `X.Companion.firebaseAISchema(): JsonSchema<X>` (`com.google.firebase.ai.type.JsonSchema`).
+- `generateObject(schema, prompt: String)` and `generateObject(schema, content, vararg content)`,
+  so a Bitmap plus text can go in one structured call. Returns
+  `com.google.firebase.ai.type.GenerateObjectResponse<T>` with `getObject(index = 0)` and `response`.
+- `FirebaseAIOnDevice` (an object), `OnDeviceModelStatus`, `DownloadStatus`: `com.google.firebase.ai.ondevice`.
+  `checkStatus()` is suspend; `download()` returns a `Flow<DownloadStatus>`.
+- `InferenceMode`, `InferenceSource`, `OnDeviceConfig`: `com.google.firebase.ai`.
+- `PublicPreviewAPI` and `content { }` (`ContentKt`): `com.google.firebase.ai.type`.
+- On-device exceptions (all `FirebaseAIException`): `FirebaseAIOnDeviceNotAvailableException`,
+  `FirebaseAIOnDeviceInvalidRequestException`, `FirebaseAIOnDeviceUnknownException` in
+  `com.google.firebase.ai.type`.
+
+Still to confirm in code: where `ErrorCode.BUSY` surfaces (no `ErrorCode` class in
+firebase-ai; likely the ML Kit layer under it), and whether `modelName` may be omitted for
+`ONLY_ON_DEVICE`.
 
 ## Commands
 

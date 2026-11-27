@@ -1,6 +1,10 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // On-device structured output: @Generable classes are processed by KSP and serialized
+    // with kotlinx.serialization (Firebase AI Logic hybrid docs, Nov 2026).
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
 // google-services.json is private and gitignored. Without it the app still builds and
@@ -60,6 +64,8 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.ai)
     implementation(libs.firebase.ai.ondevice)
+    ksp(libs.firebase.ai.ksp.processor)
+    implementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.firebase.appcheck.debug)
     releaseImplementation(libs.firebase.appcheck.playintegrity)
 
