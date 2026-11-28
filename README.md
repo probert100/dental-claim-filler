@@ -1,45 +1,189 @@
 # Dental Claim Filler
 
-An Android app that turns a photo of a dental receipt into a filled ADA Dental Claim
-Form PDF. The receipt is read on the phone by Gemini Nano through Firebase AI Logic, so
-health and identity data stay on the device. If the phone has no on-device model, the
-app asks before sending that one photo to the cloud.
+An Android app that turns a photo of a dental receipt into a filled ADA Dental Claim Form
+PDF, ready to sign and mail to your insurer.
 
-Built for Google's #BuildHybridAI 2026 hackathon. Work in progress.
+If your dentist doesn't bill your insurer, you pay at the desk and then file the claim
+yourself: a dense form with 58 numbered boxes. This app reads the receipt, fills
+in your details from a profile you enter once, checks the claim against the form's rules,
+and fills your insurer's own blank form for you.
 
-## Build
+The receipt is read **on the phone** by Gemini Nano through Firebase AI Logic. A receipt
+holds health and identity data, so by default nothing leaves the device. If a phone has no
+on-device model, the app asks, for each receipt, before sending that one photo to the cloud.
 
-Requirements: JDK 17 or newer and the Android SDK (compileSdk 36).
+Built for Google's #BuildHybridAI 2026 hackathon.
+
+- [How Firebase AI Logic is used](#how-firebase-ai-logic-is-used)
+- [Privacy design](#privacy-design)
+- [Architecture](#architecture)
+- [Build and run](#build-and-run)
+- [Trying it out](docs/TESTING.md)
+
+## What it does
+
+1. **Profile, once.** Subscriber details, covered family members and saved dentists. Stored
+   encrypted on the phone.
+2. **Claim form, once.** You import the blank, fillable ADA claim form PDF from your
+   insurer's website. The app does not ship the form.
+3. **Photograph the receipt.** The app reads the date, patient, dentist, procedure codes and
+   fees. Handwritten tick-box receipts are supported: only the rows the dentist marked are
+   kept.
+4. **Review.** Every value can be edited. Each procedure gets a one-sentence plain-language
+   explanation. Rule checks show errors next to the field (for example "11 digits entered.
+   An NPI has exactly 10.") with a Fix button where the app can fix it for you.
+5. **Generate PDF.** The form is filled with fixed rules, no AI. Share it, print it, and
+   follow the three "Before you mail it" steps.
+
+## How Firebase AI Logic is used
+
+Every model call goes through the Firebase AI Logic SDK (`firebase-ai` 18.2.0 and
+`firebase-ai-ondevice` 16.0.0-beta08), behind one interface, `ClaimAi`, with one
+implementation, `FirebaseClaimAi`. The inference mode for each feature follows how
+sensitive its data is:
+
+| Feature | Inference mode | What can leave the phone |
+| --- | --- | --- |
+| Reading the receipt | `ONLY_ON_DEVICE` | Nothing |
+| Reading the receipt on a phone with no on-device model | `ONLY_IN_CLOUD`, only after the consent screen, every time | That one photo, once |
+| Explaining a procedure | `PREFER_ON_DEVICE` | The procedure code and description, only if the phone can't answer |
+| Matching a claim form whose field names differ | `ONLY_IN_CLOUD`, when you tap the button | The blank form's field names |
+| Checking and filling the form | No AI | Nothing |
+
+Details:
+
+- **Structured output on the device.** Receipt fields come back as typed Kotlin objects
+  through `@Generable` data classes and the `firebase-ai-ksp-processor`
+  (`extract/ReceiptSchema.kt`). On-device answers should stay under 256 tokens, so the
+  receipt is read in two requests on the same image: the header, then the procedure lines.
+- **The cloud reads it in one request** (`FullReceipt`), so the photo is sent exactly once,
+  with no retries.
+- **The UI says which path answered**, from `response.inferenceSource`: "Read on this phone"
+  in blue or "Read in the cloud" in orange on the review screen, and "On this phone" or
+  "Cloud" under each explanation.
+- **Model lifecycle.** At startup the app checks `FirebaseAIOnDevice.checkStatus()` and
+  starts `download()` if needed. Reading, Home and Where your data goes show the download
+  state.
+- **AICore quotas.** `BUSY` is retried with exponential backoff (1, 2, 4 s). The daily quota,
+  background use, and "model downloading" each get their own message, plus an offer to use
+  the cloud instead (which again goes through consent).
+- **Cloud model:** `gemini-3.5-flash-lite`. It answered in about 2 s on our tests;
+  `gemini-3.8-flash` took a minute or more per request.
+
+## Privacy design
+
+- **On the device by default.** Receipt reading uses `ONLY_ON_DEVICE`. The photo can reach
+  the cloud only from the consent screen, which states what is sent and what stays, and is
+  shown again for every receipt.
+- **Encrypted at rest.** The profile, claims, receipt photos, filled PDFs, explanations and
+  settings are sealed with AES-256-GCM under a non-exportable Android Keystore key. Backup
+  and device transfer are off.
+- **No backend.** No account, no server of ours, no database. The app's only network traffic
+  is Firebase AI Logic and Firebase App Check.
+- **Nothing private in logs.** The app never logs prompts, photos, extracted values or model
+  answers, and has no analytics or crash reporting. Errors are kept as an exception type and
+  error code only.
+- **Photos are deleted** after the PDF is made, unless you turn that off in Where your data
+  goes. A plain copy of a PDF exists only while you share or print it and is removed at the
+  next start.
+- **Honest status.** The PDF-ready screen says what actually happened, for example "Receipt
+  photo deleted. It was sent to the cloud once to be read."
+- **SDK diagnostics.** The ML Kit layer under Firebase AI Logic's on-device inference sends
+  Google its own SDK usage events (they show in Logcat as `FIREBASE_ML_SDK`). The app adds
+  none of its own and has found no setting to turn these off.
+
+## Architecture
+
+Kotlin, Jetpack Compose (Material 3), one activity, `minSdk 26`. No ViewModel library: state
+lives in app-scoped objects in `DentalClaimApp` and in saveable Compose state.
 
 ```
+app/src/main/java/org/syntheticdreams/dentalclaimfiller/
+  ai/        ClaimAi interface, FirebaseClaimAi (the only SDK code), model status and download
+  extract/   prompts, @Generable schemas, image prep, parsing, ReceiptReader, Explainer
+  validate/  claim and field rules (pure Kotlin, unit tested)
+  pdf/       form import, field mapping, cloud field matching, filling (PdfBox-Android)
+  data/      profile, claims, photos, settings, Keystore-sealed storage
+  ui/        one package per screen; theme in ui/theme
+```
+
+How a receipt becomes a claim:
+
+```
+photo ─► ImagePrep (upright, 1,600 px) ─► sealed photo
+      ─► ReceiptReader ─► ClaimAi (on device: header + lines)
+                    └─► no model? ─► consent ─► ClaimAi (cloud, one request)
+      ─► ReceiptParser (codes ^D\d{4}$, money, dates) ─► ReceiptToClaim (match patient, dentist)
+      ─► Review (ClaimRules, Explainer) ─► ClaimFinisher ─► ClaimFormValues ─► PdfForms ─► sealed PDF
+```
+
+The claim form's field names are in `docs/claim-form-mapping.json` (also bundled as an
+asset). A copy of the form that names its fields differently can be matched in the cloud
+(`pdf/FormMatch.kt`); the answer is checked (names must exist, types must agree, each field
+used once) and cached per form.
+
+## Build and run
+
+Requirements:
+
+- JDK 17 or newer
+- Android SDK with the **Android 37.2** platform (`compileSdk`); `targetSdk` is 36
+- A device or emulator on Android 8.0 (API 26) or newer. Reading receipts on the device
+  needs a phone with Gemini Nano through AICore, such as a Pixel 11.
+
+Clone and build:
+
+```
+git clone <repository URL>
+cd <repository folder>
 ./gradlew assembleDebug
 ./gradlew testDebugUnitTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The app builds and runs without Firebase, with AI features off. To turn them on:
+Gradle finds the SDK through `ANDROID_HOME` or a `local.properties` file with
+`sdk.dir=/path/to/Android/sdk` (Android Studio writes it for you).
 
-1. Create a Firebase project, add an Android app with package
-   `org.syntheticdreams.dentalclaimfiller`, and enable Firebase AI Logic with the
-   Gemini Developer API.
-2. Download `google-services.json` into `app/` (it is gitignored; see
-   `app/google-services.json.example` for the shape).
-3. Run a debug build, copy the App Check debug token from Logcat, and register it in the
-   Firebase console under App Check.
+**Without Firebase** the app builds and runs with every AI feature off: you can still enter
+claims by hand, check them and fill the form. To turn the AI features on:
+
+1. Create a Firebase project. Add an Android app with package
+   `org.syntheticdreams.dentalclaimfiller`.
+2. In the console, open AI Services > AI Logic > Get started and choose the Gemini Developer
+   API.
+3. Download `google-services.json` into `app/`. It is gitignored; see
+   `app/google-services.json.example` for its shape. Gradle applies the Google services
+   plugin only when the file is there.
+4. Run a debug build and copy the App Check debug token from Logcat
+   (`DebugAppCheckProvider`). Register it under App Check in the Firebase console. Release
+   builds use Play Integrity.
+
+## Status and limits
+
+- Tested on an Android 17 emulator, which has no on-device model: the cloud fallback with
+  consent, cloud explanations, cloud form matching, offline handling, review, PDF filling,
+  sharing and printing. The on-device paths need a phone with Gemini Nano.
+- The form mapping is for the 2019 ADA claim form. Other versions or insurer copies with
+  different field names can be matched in the cloud.
+- Procedure codes are checked by format only (`D` and four digits). The app has no list of
+  codes: the CDT code set belongs to the ADA, and descriptions come from your receipt.
+- English receipts only, and US dental claims only.
 
 ## Not affiliated
 
-This project is not affiliated with or endorsed by the American Dental Association or
-any insurer. The ADA claim form is not included; you import your insurer's blank form
-in the app.
+This project is not affiliated with or endorsed by the American Dental Association, any
+dental insurer, or Google. The ADA owns the claim form and the CDT code set; neither is
+included. You import your insurer's blank form in the app.
 
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
 
-The bundled fonts, Inter and Space Grotesk (from [Google Fonts](https://github.com/google/fonts)),
-are under the SIL Open Font License 1.1. Their licence texts are in
-[third_party/fonts](third_party/fonts).
+Third-party components:
 
-PDF form filling uses [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android)
-(Apache-2.0), which depends on [Bouncy Castle](https://www.bouncycastle.org/licence.html)
-(MIT-style licence).
+- Inter and Space Grotesk fonts ([Google Fonts](https://github.com/google/fonts)), SIL Open
+  Font License 1.1. Licence texts are in [third_party/fonts](third_party/fonts).
+- [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android), Apache-2.0, which depends
+  on [Bouncy Castle](https://www.bouncycastle.org/licence.html) (MIT-style licence).
+- AndroidX and the Firebase SDKs, Apache-2.0. The on-device components that Firebase AI
+  Logic uses (ML Kit GenAI) and the Gemini API are provided under Google's own terms.

@@ -132,6 +132,19 @@ Open question: the Firebase SDK queues its own `FIREBASE_ML_SDK` log events (see
 as `TransportRuntime`); this is Firebase AI Logic's telemetry, not ours. Decide in M6
 whether to mention it in the README privacy section or look for a switch to turn it off.
 
+Nov 28, 2026: **M6 materials written; the submission steps are the user's.** README rewritten
+(what it does, Firebase AI Logic use with the mode table, privacy design including the ML
+Kit `FIREBASE_ML_SDK` diagnostics, which have no opt-out the app could find, architecture,
+build steps, limits, no-affiliation note, licences) and `docs/TESTING.md` for judges.
+Version 1.0.0 (code 2). Judge APK: debug build `dist/dental-claim-filler-1.0.0-debug.apk`
+(gitignored), chosen because it has the demo switch and needs no signing key; it carries the
+Firebase app config, as every Firebase app does. A fresh clone built and passed its tests
+without `google-services.json` and built with it. History sweep: no keys, tokens, PDFs,
+keystores, receipts or code lists in any commit; the only image is the launcher icon; the
+only codes are five used in test fixtures; the author email is in commit metadata.
+Not verified: a fresh install whose App Check debug token is not registered (the judge
+case). It should work while App Check is not enforced; the S25 run will show it.
+
 The original handoff contains:
 
 | Path | What it is |

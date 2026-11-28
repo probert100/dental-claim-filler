@@ -25,3 +25,6 @@ keystore.properties
 *.pdf
 private/
 samples-private/
+
+# Built APKs for the release page
+dist/
