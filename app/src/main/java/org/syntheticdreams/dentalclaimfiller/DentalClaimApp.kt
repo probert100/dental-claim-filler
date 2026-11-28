@@ -11,6 +11,8 @@ import org.syntheticdreams.dentalclaimfiller.ai.ClaimAi
 import org.syntheticdreams.dentalclaimfiller.ai.FirebaseClaimAi
 import org.syntheticdreams.dentalclaimfiller.ai.OnDeviceModel
 import org.syntheticdreams.dentalclaimfiller.data.AesGcmBox
+import org.syntheticdreams.dentalclaimfiller.data.AppSettings
+import org.syntheticdreams.dentalclaimfiller.data.SettingsRepository
 import org.syntheticdreams.dentalclaimfiller.data.ClaimList
 import org.syntheticdreams.dentalclaimfiller.data.ClaimRepository
 import org.syntheticdreams.dentalclaimfiller.data.ClaimsState
@@ -20,6 +22,8 @@ import org.syntheticdreams.dentalclaimfiller.data.KeystoreKey
 import org.syntheticdreams.dentalclaimfiller.data.Profile
 import org.syntheticdreams.dentalclaimfiller.data.ProfileRepository
 import org.syntheticdreams.dentalclaimfiller.data.ReceiptPhotos
+import org.syntheticdreams.dentalclaimfiller.extract.Explainer
+import org.syntheticdreams.dentalclaimfiller.extract.ExplanationCache
 import org.syntheticdreams.dentalclaimfiller.extract.ReceiptReader
 import org.syntheticdreams.dentalclaimfiller.pdf.ClaimFinisher
 import org.syntheticdreams.dentalclaimfiller.pdf.ClaimFormTemplate
@@ -37,6 +41,22 @@ class DentalClaimApp : Application() {
 
     /** One Keystore key seals the profile and the filled forms; files are unreadable without it. */
     private val storageBox by lazy { AesGcmBox(key = KeystoreKey::getOrCreate) }
+
+    val settings: SettingsRepository by lazy {
+        SettingsRepository(
+            EncryptedStore(File(filesDir, "settings.bin"), AppSettings.serializer(), storageBox),
+            appScope,
+            allowSimulation = BuildConfig.DEBUG,
+        )
+    }
+    val explainer: Explainer by lazy {
+        Explainer(
+            claimAi,
+            EncryptedStore(File(filesDir, "explanations.bin"), ExplanationCache.serializer(), storageBox),
+            simulateNoModel = { settings.simulatingNoModel },
+            scope = appScope,
+        )
+    }
 
     val profileRepository: ProfileRepository by lazy {
         ProfileRepository(EncryptedStore(File(filesDir, "profile.bin"), Profile.serializer(), storageBox), appScope)
@@ -61,10 +81,17 @@ class DentalClaimApp : Application() {
     }
     val receiptPhotos: ReceiptPhotos by lazy { ReceiptPhotos(File(filesDir, "receipts"), storageBox) }
     val receiptReader: ReceiptReader by lazy {
-        ReceiptReader(claimAi, receiptPhotos, claimRepository, profileRepository, appScope)
+        ReceiptReader(
+            claimAi, receiptPhotos, claimRepository, profileRepository, appScope,
+            modelStatus = { onDeviceModel.state.value.status },
+            simulateNoModel = { settings.current().simulateNoOnDeviceModel },
+        )
     }
     val claimFinisher: ClaimFinisher by lazy {
-        ClaimFinisher(claimPdfMaker, claimFormTemplate, pdfForms, filledForms, claimRepository, profileRepository, receiptPhotos)
+        ClaimFinisher(
+            claimPdfMaker, claimFormTemplate, pdfForms, filledForms, claimRepository, profileRepository, receiptPhotos,
+            deletePhotoAfterPdf = { settings.current().deletePhotoAfterPdf },
+        )
     }
 
     /** Where the camera app writes a new photo. It is deleted as soon as the photo is prepared. */

@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.syntheticdreams.dentalclaimfiller.DentalClaimApp
+import org.syntheticdreams.dentalclaimfiller.ai.AnsweredBy
 import org.syntheticdreams.dentalclaimfiller.R
 import org.syntheticdreams.dentalclaimfiller.data.Claim
 import org.syntheticdreams.dentalclaimfiller.data.ClaimsState
@@ -205,20 +206,27 @@ private fun BeforeYouMail() {
     }
 }
 
-/** Says what actually happened to the photo and whether anything left the phone. */
+/**
+ * Says what actually happened: where the photo is, and what left the phone. A claim read on
+ * this phone may still have had its procedure codes explained in the cloud.
+ */
 @Composable
 private fun PrivacyChip(app: DentalClaimApp, claim: Claim) {
     var photoKept by remember { mutableStateOf(false) }
     LaunchedEffect(claim.id) { photoKept = withContext(Dispatchers.IO) { app.receiptPhotos.exists(claim.id) } }
-    val cloud = claim.readBy == ReadBy.Cloud
+    val explained by app.explainer.state.collectAsState()
+    val readInCloud = claim.readBy == ReadBy.Cloud
+    val explainedInCloud = claim.lines.any { app.explainer.find(explained, it.code, it.description)?.answeredBy == AnsweredBy.Cloud }
     val text = when {
-        cloud && photoKept -> stringResource(R.string.ready_photo_kept_cloud)
-        cloud -> stringResource(R.string.ready_photo_deleted_cloud)
+        readInCloud && photoKept -> stringResource(R.string.ready_photo_kept_cloud)
+        readInCloud -> stringResource(R.string.ready_photo_deleted_cloud)
+        explainedInCloud && photoKept -> stringResource(R.string.ready_photo_kept_explained)
+        explainedInCloud -> stringResource(R.string.ready_photo_deleted_explained)
         photoKept -> stringResource(R.string.ready_photo_kept)
         else -> stringResource(R.string.ready_photo_deleted)
     }
-    if (cloud) {
-        TintChip(text, DcIcons.Lock, DcColors.Cloud, DcColors.CloudTint)
+    if (readInCloud || explainedInCloud) {
+        TintChip(text, DcIcons.Cloud, DcColors.Cloud, DcColors.CloudTint)
     } else {
         TintChip(text, DcIcons.Lock, DcColors.Primary, DcColors.PrimaryTint)
     }

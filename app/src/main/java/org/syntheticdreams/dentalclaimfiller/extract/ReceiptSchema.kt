@@ -54,3 +54,36 @@ data class ProcedureLines(
 ) {
     companion object
 }
+
+/**
+ * The cloud fallback reads the whole receipt in one request, so the photo is sent once.
+ * The fields are the same as [ReceiptHeader] plus [ProcedureLines].
+ */
+@Serializable
+@Generable(description = "Everything needed from a dental receipt")
+data class FullReceipt(
+    @Guide(description = "Date of service as MM/DD/YYYY")
+    val dateOfService: String,
+    @Guide(description = "Patient name as written on the receipt, or empty if none")
+    val patientName: String,
+    @Guide(description = "Name of the dentist or dental practice")
+    val dentistName: String,
+    @Guide(description = "Dentist street address, city, state and ZIP")
+    val dentistAddress: String,
+    @Guide(description = "Dentist phone number")
+    val dentistPhone: String,
+    @Guide(description = "Dentist license number, or empty if none")
+    val dentistLicense: String,
+    @Guide(description = "Total amount charged, digits and a decimal point only, e.g. 125.00")
+    val totalCharged: String,
+    @Guide(description = "Only rows that are ticked, slashed or have a fee written on them", maxItems = 10)
+    val procedures: List<ProcedureLine>,
+) {
+    companion object
+}
+
+// Outside the class: the KSP processor would treat member properties as schema fields.
+fun FullReceipt.header(): ReceiptHeader =
+    ReceiptHeader(dateOfService, patientName, dentistName, dentistAddress, dentistPhone, dentistLicense, totalCharged)
+
+fun FullReceipt.lines(): ProcedureLines = ProcedureLines(procedures)

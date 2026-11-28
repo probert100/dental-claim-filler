@@ -96,6 +96,42 @@ review, generate, the thumbnail, Share (opened in the system print preview with 
 edit after generating, restart. Not checked: on-device extraction into review (no model on
 the emulator), which needs the Pixel.
 
+Nov 28, 2026: **M5 done on the emulator; the phone runs are still needed.** A phone with no
+on-device model (status `UNAVAILABLE`, or an on-device "not available" error while not
+downloading), or the debug switch, goes from "Reading the receipt" to the consent screen
+(`ui/consent`) for every receipt. "Send this photo once" reads the whole receipt in one
+`ONLY_IN_CLOUD` request (`FullReceipt` schema, no retries, so the photo goes once); a failed
+cloud read goes back through consent to try again. After an on-device failure (busy, quota,
+downloading, unreadable) the reading screen also offers "Read it in the cloud instead", which
+opens consent. New `AiFailure` kinds `Offline` and `CloudFailed`. Procedure explanations
+(`extract/Explainer`, `PREFER_ON_DEVICE`, 64 tokens on-device) run one at a time for lines
+without errors, are cached in sealed `files/explanations.bin`, and show "On this phone" or
+"Cloud". Cloud template mapping (`pdf/FormMatch`, `ClaimFormTemplate.matchInCloud`): when an
+imported form's field names differ, a button on the claim form card sends only field names
+and types; pairs are checked (names exist, types agree, each used once), stored per form
+(`template/match-<key>.json`, no personal data) and reused if the same form is imported again.
+"Where your data goes" (`ui/privacy`): model status card, the four features, the delete-photo
+switch (on by default; turning it on deletes kept photos of finished claims) and, in debug
+builds only, "Demo: act as a phone with no on-device model". Settings are in sealed
+`files/settings.bin`; release builds force the demo switch off. Home's chip turns to the
+cloud colours when there is no model (or the switch is on) and says when the model is
+downloading. The PDF-ready chip says if the photo went to the cloud, or if only codes and
+descriptions did for explanations.
+**Cloud model changed** from `gemini-3.8-flash` to `gemini-3.5-flash-lite`: timed on the
+emulator, one explanation took 60 to 125 s on 3.8-flash, 13 s on 3.5-flash and under 2 s on
+3.5-flash-lite; the cloud receipt read went from about 60 s to 2.1 s with the same correct
+values. 3.8-flash also rejects thinking level MINIMAL.
+Checked on the Android 17 emulator, with the fictional Avery receipt: consent, offline send
+(says the photo was not sent), retry through consent, cloud read (all values right), cloud
+explanations, generate with the photo deleted and kept, the switch deleting a kept photo, and
+cloud matching of a copy of the test template with every field renamed (201 of 202 matched,
+all 201 pairs right, the filled PDF had no missing fields). Not checked: the on-device paths
+(explanations on the phone, the "busy" and "downloading" states) and the demo switch on a
+phone that has a model; these need the Pixel. 153 unit tests pass.
+Open question: the Firebase SDK queues its own `FIREBASE_ML_SDK` log events (seen in Logcat
+as `TransportRuntime`); this is Firebase AI Logic's telemetry, not ours. Decide in M6
+whether to mention it in the README privacy section or look for a switch to turn it off.
+
 The original handoff contains:
 
 | Path | What it is |

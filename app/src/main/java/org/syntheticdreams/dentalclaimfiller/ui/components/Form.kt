@@ -304,6 +304,46 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
+/** Filled in the cloud colour: only for actions that send something to the cloud. */
+@Composable
+fun CloudButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.fillMaxWidth().height(52.dp),
+        shape = DcShapes.Button,
+        colors = ButtonDefaults.buttonColors(containerColor = DcColors.Cloud, contentColor = Color.White),
+        elevation = null,
+    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+}
+
+/** A 44 dp text button in the link colour, such as "Where your data goes". */
+@Composable
+fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = DcColors.Primary) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().height(44.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = color),
+    ) { Text(text, fontFamily = BodyFont, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+}
+
+/** Small tinted label such as "This phone" or "Cloud". */
+@Composable
+fun Badge(text: String, color: Color, tint: Color) {
+    Text(
+        text,
+        fontFamily = BodyFont,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .background(tint)
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+    )
+}
+
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     TextButton(

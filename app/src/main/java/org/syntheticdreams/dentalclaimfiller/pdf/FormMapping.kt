@@ -54,6 +54,27 @@ class FormMapping private constructor(
         }
     }
 
+    /** [allPdfNames] with what each field holds, from the mapping's "type". */
+    val allPdfKinds: Map<String, FieldKind> by lazy {
+        buildMap {
+            fields.forEach { (_, spec) ->
+                val raw = spec.getValue("pdf")
+                val type = spec["type"]?.jsonPrimitive?.content.orEmpty()
+                val kind = when (type) {
+                    "checkbox", "checkboxGroup" -> FieldKind.Checkbox
+                    "text", "multilineText" -> FieldKind.Text
+                    else -> FieldKind.Other
+                }
+                val repeat = when {
+                    "{n}" in raw.toString() -> (1..procedureRows).toList()
+                    "{t}" in raw.toString() -> (1..TEETH).toList()
+                    else -> listOf(null)
+                }
+                repeat.forEach { i -> leafNames(raw).forEach { put(expand(it, i), kind) } }
+            }
+        }
+    }
+
     private fun pdf(key: String): JsonElement = fields[key]?.get("pdf") ?: error("No mapping for $key")
 
     private fun leafNames(element: JsonElement): List<String> = when (element) {

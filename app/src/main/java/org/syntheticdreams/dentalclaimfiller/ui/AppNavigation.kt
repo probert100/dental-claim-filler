@@ -25,6 +25,10 @@ import org.syntheticdreams.dentalclaimfiller.data.patientName
 import org.syntheticdreams.dentalclaimfiller.pdf.TemplateState
 import org.syntheticdreams.dentalclaimfiller.ui.home.ClaimRowData
 import org.syntheticdreams.dentalclaimfiller.ui.home.ClaimRowStatus
+import org.syntheticdreams.dentalclaimfiller.ui.home.ReadingStatus
+import org.syntheticdreams.dentalclaimfiller.ui.consent.ConsentScreen
+import org.syntheticdreams.dentalclaimfiller.ui.privacy.PrivacyScreen
+import org.syntheticdreams.dentalclaimfiller.ai.OnDeviceStatus
 import org.syntheticdreams.dentalclaimfiller.ui.home.rememberReceiptCapture
 import org.syntheticdreams.dentalclaimfiller.ui.reading.ReadingScreen
 import org.syntheticdreams.dentalclaimfiller.ui.ready.PdfReadyScreen
@@ -49,6 +53,8 @@ sealed interface Route {
     @Serializable data class Reading(val id: String) : Route
     @Serializable data class Review(val id: String) : Route
     @Serializable data class PdfReady(val id: String) : Route
+    @Serializable data class Consent(val id: String) : Route
+    @Serializable data object Privacy : Route
 }
 
 private val stackSaver = Saver<List<Route>, String>(
@@ -91,11 +97,19 @@ fun AppNavigation(app: DentalClaimApp) {
                 val templateState by app.claimFormTemplate.state.collectAsState()
                 val profile = (profileState as? ProfileState.Ready)?.profile
                 val claims = (claimsState as? ClaimsState.Ready)?.claims.orEmpty()
+                val model by app.onDeviceModel.state.collectAsState()
+                val settings by app.settings.state.collectAsState()
                 val capture = rememberReceiptCapture(app) { id -> push(Route.Reading(id)) }
                 HomeScreen(
                     onPhotographReceipt = capture.takePhoto,
                     onChooseFromGallery = capture.chooseFromGallery,
-                    onOpenPrivacy = {},
+                    onOpenPrivacy = { push(Route.Privacy) },
+                    readingStatus = when {
+                        settings.simulateNoOnDeviceModel -> ReadingStatus.Cloud
+                        model.status == OnDeviceStatus.Unavailable -> ReadingStatus.Cloud
+                        model.status == OnDeviceStatus.Downloading -> ReadingStatus.Downloading
+                        else -> ReadingStatus.OnDevice
+                    },
                     onOpenProfile = { push(Route.Profile) },
                     subscriberName = profile?.subscriber?.takeIf { it.isSetUp }?.fullName,
                     claims = if (profile == null) emptyList() else claimRows(claims, profile, templateState is TemplateState.Ready, stringResource(R.string.home_no_patient)),
@@ -116,8 +130,23 @@ fun AppNavigation(app: DentalClaimApp) {
                 app = app,
                 id = route.id,
                 onRead = { replaceTop(Route.Review(it)) },
+                onNeedsConsent = { replaceTop(Route.Consent(route.id)) },
                 onCancel = ::pop,
             )
+            is Route.Consent -> {
+                val model by app.onDeviceModel.state.collectAsState()
+                val settings by app.settings.state.collectAsState()
+                ConsentScreen(
+                    app = app,
+                    id = route.id,
+                    phoneFailed = model.status == OnDeviceStatus.Available && !settings.simulateNoOnDeviceModel,
+                    onSend = { replaceTop(Route.Reading(route.id)) },
+                    onByHand = { replaceTop(Route.Review(route.id)) },
+                    onOpenPrivacy = { push(Route.Privacy) },
+                    onClose = ::pop,
+                )
+            }
+            Route.Privacy -> PrivacyScreen(app, onBack = ::pop)
             is Route.Review -> ReviewScreen(
                 app = app,
                 id = route.id,
@@ -137,6 +166,7 @@ fun AppNavigation(app: DentalClaimApp) {
                 onEditFamilyMember = { push(Route.FamilyMember(it)) },
                 onEditDentist = { push(Route.Dentist(it)) },
                 template = app.claimFormTemplate,
+                ai = app.claimAi,
             )
             is Route.FamilyMember -> FamilyMemberScreen(app.profileRepository, route.id, onDone = ::pop)
             is Route.Dentist -> DentistScreen(app.profileRepository, route.id, onDone = ::pop)

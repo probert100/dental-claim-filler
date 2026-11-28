@@ -19,4 +19,12 @@ object ExtractionPrompts {
             "circled or have a fee written on them. Do not return unmarked printed rows. For " +
             "each row give the procedure code (D and four digits), the description as printed " +
             "and the fee."
+
+    /** The cloud fallback: one request with both parts, so the photo is sent once. */
+    const val FULL = HEADER + " Then list the procedures. " + PROCEDURES
+
+    /** Procedure explanations. Only the code and the description from the receipt go in. */
+    fun explain(code: String, description: String): String =
+        "In one plain sentence of at most 20 words, explain to a patient what this dental " +
+            "procedure is. Do not give advice or prices. Procedure: $code $description"
 }

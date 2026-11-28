@@ -2,7 +2,9 @@ package org.syntheticdreams.dentalclaimfiller.ai
 
 import android.graphics.Bitmap
 import kotlinx.coroutines.flow.Flow
+import org.syntheticdreams.dentalclaimfiller.extract.FullReceipt
 import org.syntheticdreams.dentalclaimfiller.extract.ProcedureLines
+import org.syntheticdreams.dentalclaimfiller.pdf.FormFieldMatches
 import org.syntheticdreams.dentalclaimfiller.extract.ReceiptHeader
 
 /**
@@ -22,6 +24,21 @@ interface ClaimAi {
 
     /** Request 2 of receipt extraction, on this phone only. */
     suspend fun extractProcedures(receipt: Bitmap): AiResult<ProcedureLines>
+
+    /**
+     * The cloud fallback: the whole receipt in one request, so the photo is sent once.
+     * Call only after the user agreed on the consent screen for this receipt.
+     */
+    suspend fun extractReceiptInCloud(receipt: Bitmap): AiResult<FullReceipt>
+
+    /**
+     * One plain sentence about a procedure. Phone first; if the phone cannot answer, only
+     * [code] and [description] go to the cloud. [cloudOnly] is the debug "no on-device model" switch.
+     */
+    suspend fun explainProcedure(code: String, description: String, cloudOnly: Boolean): AiResult<String>
+
+    /** Matches claim form field names in the cloud. The prompt holds field names only, never user data. */
+    suspend fun matchFormFields(prompt: String): AiResult<FormFieldMatches>
 }
 
 enum class OnDeviceStatus {
@@ -67,6 +84,10 @@ data class AiFailure(val kind: Kind, val detail: String? = null) {
         RequestTooLarge,
         /** The model answered, but not with an object matching the schema. */
         NoUsableAnswer,
+        /** A cloud call could not reach the service: no connection, or it timed out. */
+        Offline,
+        /** The cloud service refused or failed: not set up, quota, blocked content, server error. */
+        CloudFailed,
         Unknown,
     }
 }

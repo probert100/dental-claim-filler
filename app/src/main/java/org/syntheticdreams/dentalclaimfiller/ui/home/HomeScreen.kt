@@ -64,6 +64,9 @@ sealed interface ClaimRowStatus {
     data object ReadyToMake : ClaimRowStatus
 }
 
+/** What the status chip says about reading receipts. */
+enum class ReadingStatus { OnDevice, Downloading, Cloud }
+
 /** Home screen (docs/design-source/Main.dc.html). */
 @Composable
 fun HomeScreen(
@@ -72,6 +75,7 @@ fun HomeScreen(
     onOpenPrivacy: () -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    readingStatus: ReadingStatus = ReadingStatus.OnDevice,
     subscriberName: String? = null,
     claims: List<ClaimRowData> = emptyList(),
     onOpenClaim: (String) -> Unit = {},
@@ -89,7 +93,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         HomeHeader(onOpenPrivacy, onLogoLongPress)
-        OnDeviceStatusChip()
+        ReadingStatusChip(readingStatus)
         notice?.let { NoticeCard(it) }
         NewClaimCard(onPhotographReceipt, onChooseFromGallery, preparing)
         if (claims.isEmpty()) RecentClaimsEmpty() else RecentClaims(claims, onOpenClaim)
@@ -181,20 +185,32 @@ private fun HomeHeader(onOpenPrivacy: () -> Unit, onLogoLongPress: (() -> Unit)?
     }
 }
 
+/** Blue while receipts are read on this phone; the cloud colours when they cannot be. */
 @Composable
-private fun OnDeviceStatusChip() {
-    // M5 switches this to the cloud colours when no on-device model is available.
+private fun ReadingStatusChip(status: ReadingStatus) {
+    val cloud = status == ReadingStatus.Cloud
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(DcShapes.Chip)
-            .background(DcColors.PrimaryTint)
+            .background(if (cloud) DcColors.CloudTint else DcColors.PrimaryTint)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(DcIcons.Lock, contentDescription = null, tint = DcColors.Primary, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.home_status_on_device), style = MaterialTheme.typography.labelMedium, color = DcColors.Primary)
+        val color = if (cloud) DcColors.Cloud else DcColors.Primary
+        Icon(if (cloud) DcIcons.Cloud else DcIcons.Lock, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Text(
+            stringResource(
+                when (status) {
+                    ReadingStatus.OnDevice -> R.string.home_status_on_device
+                    ReadingStatus.Downloading -> R.string.home_status_downloading
+                    ReadingStatus.Cloud -> R.string.home_status_cloud
+                },
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+        )
     }
 }
 

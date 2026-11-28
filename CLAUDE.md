@@ -142,8 +142,22 @@ Read with `javap` from firebase-ai 18.2.0 and firebase-ai-ondevice 16.0.0-beta08
   `com.google.firebase.ai.type`.
 
 - `generativeModel(modelName, ..., onDeviceConfig)`: `modelName` is required in every mode,
-  including `ONLY_ON_DEVICE`. We pass `gemini-3.8-flash` (stable, no billing needed, per the
-  models page on Nov 27, 2026).
+  including `ONLY_ON_DEVICE`. We pass `gemini-3.5-flash-lite` (changed Nov 28, 2026: on the
+  emulator `gemini-3.8-flash` took 60 to 125 s per request, 3.5-flash-lite under 2 s, with
+  no billing; `gemini-2.5-flash-lite` is closed to new users).
+
+## API facts confirmed on the emulator (Nov 28, 2026)
+
+- `OnDeviceConfig.IN_CLOUD` is a ready-made `ONLY_IN_CLOUD` config.
+- `generateObject` with a KSP schema works in `ONLY_IN_CLOUD`. KSP treats every member
+  property of a `@Generable` class as a schema field, computed getters included; put helpers
+  in extension functions.
+- `PREFER_ON_DEVICE` with no model logs a `FallbackGenerativeModelProvider` warning and
+  answers from the cloud; `response.inferenceSource` is then `IN_CLOUD`.
+- Cloud errors arrive as `ServerException` and friends in `com.google.firebase.ai.type`; no
+  connection surfaces as `UnknownHostException` in the cause chain.
+- `gemini-3.8-flash` rejects `ThinkingLevel.MINIMAL`. Thinking tokens count against
+  `maxOutputTokens`, so keep cloud limits above the on-device ones.
 - `OnDeviceConfig(mode, maxOutputTokens, temperature, topK, seed, candidateCount, modelOption, enableThinking)`.
 - `BUSY` and the quota codes are ML Kit's `com.google.mlkit.genai.common.GenAiException.errorCode`
   (genai-common 1.0.0-beta5), wrapped in the Firebase exceptions. That class and

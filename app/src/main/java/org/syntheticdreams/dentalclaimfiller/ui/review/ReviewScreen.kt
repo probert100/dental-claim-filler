@@ -95,6 +95,11 @@ import org.syntheticdreams.dentalclaimfiller.validate.Issue
 import org.syntheticdreams.dentalclaimfiller.validate.Level
 import org.syntheticdreams.dentalclaimfiller.validate.Where
 import java.time.LocalDate
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import org.syntheticdreams.dentalclaimfiller.ai.AnsweredBy
+import org.syntheticdreams.dentalclaimfiller.extract.Explanation
 
 private const val SOMEONE_ELSE = "new"
 private const val AS_PRINTED = "receipt"
@@ -218,11 +223,14 @@ private fun ReviewContent(
             onChange = { draft = draft.copy(dentist = it) },
         )
 
+        val explained by app.explainer.state.collectAsState()
         ProceduresCard(
             claim = draft,
             issues = issues,
             onEdit = { editing = it },
             onAdd = { editing = ClaimLine() },
+            explanation = { line -> app.explainer.find(explained, line.code, line.description) },
+            onShown = { line -> app.explainer.request(line.code, line.description) },
         )
 
         issues.filter { it.where in BANNERS || (it.where == Where.Patient && it.level == Level.Warning) }.forEach { issue ->
@@ -417,7 +425,14 @@ private fun DentistFields(
 }
 
 @Composable
-private fun ProceduresCard(claim: Claim, issues: List<Issue>, onEdit: (ClaimLine) -> Unit, onAdd: () -> Unit) {
+private fun ProceduresCard(
+    claim: Claim,
+    issues: List<Issue>,
+    onEdit: (ClaimLine) -> Unit,
+    onAdd: () -> Unit,
+    explanation: (ClaimLine) -> Explanation?,
+    onShown: (ClaimLine) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -442,6 +457,11 @@ private fun ProceduresCard(claim: Claim, issues: List<Issue>, onEdit: (ClaimLine
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val title = listOf(line.code.ifBlank { "—" }, line.description).filter { it.isNotBlank() }.joinToString(" · ")
                     Text(title, fontFamily = BodyFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DcColors.Ink)
+                    // Lines with errors are not explained: the code or description may be wrong.
+                    if (lineErrors.isEmpty()) {
+                        LaunchedEffect(line.code, line.description) { onShown(line) }
+                        explanation(line)?.let { ExplanationText(it) }
+                    }
                     lineErrors.forEach { ErrorText(it.message) }
                 }
                 Text(
@@ -473,6 +493,21 @@ private fun ProceduresCard(claim: Claim, issues: List<Issue>, onEdit: (ClaimLine
         }
         TotalRow(claim, issues.firstOrNull { it.where == Where.Total })
     }
+}
+
+/** The plain sentence under a procedure, with which path answered it. */
+@Composable
+private fun ExplanationText(explanation: Explanation) {
+    val cloud = explanation.answeredBy == AnsweredBy.Cloud
+    val label = stringResource(if (cloud) R.string.explained_in_cloud else R.string.explained_on_device)
+    val text = buildAnnotatedString {
+        append(explanation.text)
+        append("  ")
+        withStyle(SpanStyle(color = if (cloud) DcColors.Cloud else DcColors.Primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)) {
+            append(label)
+        }
+    }
+    Text(text, fontFamily = BodyFont, fontSize = 13.sp, lineHeight = 18.sp, color = DcColors.InkSoft)
 }
 
 @Composable

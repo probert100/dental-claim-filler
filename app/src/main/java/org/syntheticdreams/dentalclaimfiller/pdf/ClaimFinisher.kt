@@ -16,7 +16,7 @@ import org.syntheticdreams.dentalclaimfiller.data.toFormInput
 
 /**
  * The last step of a claim: fill the PDF, remember the dentist for next time, and delete the
- * receipt photo. No AI is involved. Call only when the claim rules found no errors.
+ * receipt photo unless the user chose to keep it. No AI is involved. Call only when the claim rules found no errors.
  */
 class ClaimFinisher(
     private val maker: ClaimPdfMaker,
@@ -26,6 +26,8 @@ class ClaimFinisher(
     private val claims: ClaimRepository,
     private val profiles: ProfileRepository,
     private val photos: ReceiptPhotos,
+    /** The "Delete receipt photo after the PDF is made" switch. */
+    private val deletePhotoAfterPdf: suspend () -> Boolean,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     suspend fun finish(claim: Claim, profile: Profile): Claim {
@@ -38,8 +40,14 @@ class ClaimFinisher(
         claims.upsert(done)
         // A saved dentist gets the values from this claim; a new one is added to Your details.
         profiles.update { it.upsertDentist(claim.dentist) }
-        withContext(Dispatchers.IO) { photos.delete(claim.id) }
+        if (deletePhotoAfterPdf()) withContext(Dispatchers.IO) { photos.delete(claim.id) }
         return done
+    }
+
+    /** When the delete switch is turned back on: photos of claims that already have a PDF go. */
+    suspend fun deleteFinishedPhotos() {
+        val finished = (claims.state.value as? ClaimsState.Ready)?.claims.orEmpty().filter { it.form != null }
+        withContext(Dispatchers.IO) { finished.forEach { photos.delete(it.id) } }
     }
 
     /**

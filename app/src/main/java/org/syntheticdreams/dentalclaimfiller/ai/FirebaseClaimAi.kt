@@ -17,7 +17,10 @@ import com.google.firebase.ai.type.FirebaseAIOnDeviceNotAvailableException
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.JsonSchema
 import com.google.firebase.ai.type.PublicPreviewAPI
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ServiceConnectionHandshakeFailedException
 import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +28,9 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.syntheticdreams.dentalclaimfiller.extract.ExtractionPrompts
+import org.syntheticdreams.dentalclaimfiller.extract.FullReceipt
+import org.syntheticdreams.dentalclaimfiller.pdf.FormFieldMatches
+import org.syntheticdreams.dentalclaimfiller.pdf.firebaseAISchema
 import org.syntheticdreams.dentalclaimfiller.extract.ProcedureLines
 import org.syntheticdreams.dentalclaimfiller.extract.ReceiptHeader
 import org.syntheticdreams.dentalclaimfiller.extract.firebaseAISchema
@@ -53,6 +59,39 @@ class FirebaseClaimAi(private val context: Context) : ClaimAi {
             ),
         )
     }
+
+    /** The consent-gated receipt fallback and form field matching. */
+    private val cloudOnly: GenerativeModel by lazy {
+        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+            modelName = CLOUD_MODEL,
+            generationConfig = generationConfig { temperature = 0f },
+            onDeviceConfig = OnDeviceConfig.IN_CLOUD,
+        )
+    }
+
+    /** Procedure explanations: the phone answers when it can; only the code and description can leave. */
+    private val explainPhoneFirst: GenerativeModel by lazy {
+        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+            modelName = CLOUD_MODEL,
+            generationConfig = explanationConfig,
+            onDeviceConfig = OnDeviceConfig(
+                mode = InferenceMode.PREFER_ON_DEVICE,
+                maxOutputTokens = EXPLANATION_TOKENS,
+            ),
+        )
+    }
+
+    /** The same request with the cloud only, for the debug "no on-device model" switch. */
+    private val explainCloudOnly: GenerativeModel by lazy {
+        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+            modelName = CLOUD_MODEL,
+            generationConfig = explanationConfig,
+            onDeviceConfig = OnDeviceConfig.IN_CLOUD,
+        )
+    }
+
+    /** Cloud side of an explanation. Any thinking counts against the limit, so it is above the on-device one. */
+    private val explanationConfig get() = generationConfig { maxOutputTokens = CLOUD_EXPLANATION_TOKENS }
 
     override suspend fun onDeviceStatus(): OnDeviceStatus {
         if (!firebaseReady) return OnDeviceStatus.FirebaseNotConfigured
@@ -94,25 +133,55 @@ class FirebaseClaimAi(private val context: Context) : ClaimAi {
     override suspend fun extractProcedures(receipt: Bitmap): AiResult<ProcedureLines> =
         generate(ProcedureLines.firebaseAISchema(), receipt, ExtractionPrompts.PROCEDURES)
 
-    private suspend fun <T : Any> generate(schema: JsonSchema<T>, image: Bitmap, prompt: String): AiResult<T> {
+    override suspend fun extractReceiptInCloud(receipt: Bitmap): AiResult<FullReceipt> =
+        // No retries: a retry would send the photo again, and the user agreed to once.
+        attempt(retries = false) {
+            val response = cloudOnly.generateObject(FullReceipt.firebaseAISchema(), content { image(receipt); text(ExtractionPrompts.FULL) })
+            response.getObject() to InferenceSource.IN_CLOUD
+        }
+
+    override suspend fun explainProcedure(code: String, description: String, cloudOnly: Boolean): AiResult<String> =
+        attempt(retries = true) {
+            val model = if (cloudOnly) explainCloudOnly else explainPhoneFirst
+            val response = model.generateContent(ExtractionPrompts.explain(code, description))
+            response.text?.trim()?.takeIf { it.isNotEmpty() } to response.inferenceSource
+        }
+
+    override suspend fun matchFormFields(prompt: String): AiResult<FormFieldMatches> =
+        attempt(retries = false) {
+            val response = cloudOnly.generateObject(FormFieldMatches.firebaseAISchema(), prompt)
+            response.getObject() to InferenceSource.IN_CLOUD
+        }
+
+    private suspend fun <T : Any> generate(schema: JsonSchema<T>, image: Bitmap, prompt: String): AiResult<T> =
+        attempt(retries = true) {
+            val response = onDeviceOnly.generateObject(schema, content { image(image); text(prompt) })
+            response.getObject() to response.response.inferenceSource
+        }
+
+    /**
+     * Runs one model call. With [retries], BUSY is retried with exponential backoff (on-device
+     * quotas, HANDOFF section 5). Nothing from the request or the answer is logged.
+     */
+    private suspend fun <T : Any> attempt(retries: Boolean, call: suspend () -> Pair<T?, InferenceSource?>): AiResult<T> {
         if (!firebaseReady) return AiResult.Failure(AiFailure(AiFailure.Kind.FirebaseNotConfigured))
         var backoffMillis = FIRST_BACKOFF_MILLIS
-        repeat(MAX_ATTEMPTS) { attempt ->
+        val attempts = if (retries) MAX_ATTEMPTS else 1
+        repeat(attempts) { attempt ->
             val started = SystemClock.elapsedRealtime()
             try {
-                val response = onDeviceOnly.generateObject(schema, content { image(image); text(prompt) })
-                val value: T? = response.getObject()
+                val (value, source) = call()
                 val elapsed = SystemClock.elapsedRealtime() - started
                 return if (value == null) {
                     AiResult.Failure(AiFailure(AiFailure.Kind.NoUsableAnswer))
                 } else {
-                    AiResult.Success(value, response.response.inferenceSource.toAnsweredBy(), elapsed)
+                    AiResult.Success(value, source.toAnsweredBy(), elapsed)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val failure = classify(e)
-                if (failure.kind != AiFailure.Kind.Busy || attempt == MAX_ATTEMPTS - 1) {
+                if (failure.kind != AiFailure.Kind.Busy || attempt == attempts - 1) {
                     return AiResult.Failure(failure)
                 }
                 delay(backoffMillis)
@@ -137,14 +206,21 @@ class FirebaseClaimAi(private val context: Context) : ClaimAi {
             append(error::class.simpleName)
             if (aiCoreCode != null) append(" / AICore error ").append(aiCoreCode)
         }
-        val kind = AiCoreErrorCodes.kindOf(aiCoreCode)
-            ?: if (chain.any { it is FirebaseAIOnDeviceNotAvailableException }) {
-                AiFailure.Kind.ModelUnavailable
-            } else {
-                AiFailure.Kind.Unknown
-            }
+        val kind = AiCoreErrorCodes.kindOf(aiCoreCode) ?: when {
+            chain.any { it is FirebaseAIOnDeviceNotAvailableException } -> AiFailure.Kind.ModelUnavailable
+            chain.any(::isNetworkProblem) -> AiFailure.Kind.Offline
+            chain.any { it.javaClass.name in CLOUD_REFUSALS } -> AiFailure.Kind.CloudFailed
+            else -> AiFailure.Kind.Unknown
+        }
         return AiFailure(kind, detail)
     }
+
+    private fun isNetworkProblem(t: Throwable): Boolean =
+        t is java.net.UnknownHostException || t is java.net.ConnectException ||
+            t is java.net.SocketTimeoutException || t is java.net.NoRouteToHostException ||
+            t is java.nio.channels.UnresolvedAddressException || t is RequestTimeoutException ||
+            t is ServiceConnectionHandshakeFailedException ||
+            t.javaClass.simpleName.contains("Timeout")
 
     private fun aiCoreErrorCode(t: Throwable): Int? {
         if (t.javaClass.name != AiCoreErrorCodes.EXCEPTION_CLASS) return null
@@ -152,11 +228,26 @@ class FirebaseClaimAi(private val context: Context) : ClaimAi {
     }
 
     private companion object {
-        /** Used only by cloud modes (M5); stable and free of billing as of Nov 27, 2026. */
-        const val CLOUD_MODEL = "gemini-3.8-flash"
+        /**
+         * Used by the cloud modes. Timed on Nov 28, 2026 with the same one-sentence request:
+         * gemini-3.8-flash about 60 s, gemini-3.5-flash about 13 s, gemini-3.5-flash-lite under
+         * 2 s. Works without billing on this project.
+         */
+        const val CLOUD_MODEL = "gemini-3.5-flash-lite"
         /** The docs advise staying at or under 256 output tokens on-device. */
         const val MAX_ON_DEVICE_OUTPUT_TOKENS = 256
         const val MAX_ATTEMPTS = 4
         const val FIRST_BACKOFF_MILLIS = 1_000L
+        /** One sentence of about 20 words. */
+        const val EXPLANATION_TOKENS = 64
+        const val CLOUD_EXPLANATION_TOKENS = 256
+
+        /** Cloud errors that are not about the connection. Matched by name to keep the list in one place. */
+        val CLOUD_REFUSALS = listOf(
+            "ServerException", "QuotaExceededException", "ServiceDisabledException",
+            "APINotConfiguredException", "InvalidAPIKeyException", "PermissionMissingException",
+            "UnsupportedUserLocationException", "PromptBlockedException", "ContentBlockedException",
+            "ResponseStoppedException", "InvalidLocationException", "SerializationException",
+        ).map { "com.google.firebase.ai.type.$it" }.toSet()
     }
 }

@@ -17,7 +17,9 @@ import java.io.File
 import java.text.Normalizer
 
 /** What an imported PDF's form fields look like. */
-data class FormInspection(val fieldNames: Set<String>)
+data class FormInspection(val fields: Map<String, FieldKind>) {
+    val fieldNames: Set<String> get() = fields.keys
+}
 
 class FormProblem(val kind: Kind) : Exception(kind.name) {
     enum class Kind { NotAPdf, PasswordProtected, NoFormFields }
@@ -37,9 +39,15 @@ class PdfForms(context: Context) {
 
     fun inspect(file: File): FormInspection = open(file).use { doc ->
         val form = doc.documentCatalog.acroForm ?: throw FormProblem(FormProblem.Kind.NoFormFields)
-        val names = form.fieldTree.map { it.fullyQualifiedName }.toSet()
-        if (names.isEmpty()) throw FormProblem(FormProblem.Kind.NoFormFields)
-        FormInspection(names)
+        val fields = form.fieldTree.associate { field ->
+            field.fullyQualifiedName to when (field) {
+                is PDCheckBox -> FieldKind.Checkbox
+                is PDTextField -> FieldKind.Text
+                else -> FieldKind.Other
+            }
+        }
+        if (fields.isEmpty()) throw FormProblem(FormProblem.Kind.NoFormFields)
+        FormInspection(fields)
     }
 
     fun fill(template: File, fills: List<FieldFill>): FilledPdf = open(template).use { doc ->

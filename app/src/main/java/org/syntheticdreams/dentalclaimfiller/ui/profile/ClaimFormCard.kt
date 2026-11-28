@@ -33,7 +33,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.syntheticdreams.dentalclaimfiller.R
+import org.syntheticdreams.dentalclaimfiller.ai.AiFailure
+import org.syntheticdreams.dentalclaimfiller.ai.ClaimAi
 import org.syntheticdreams.dentalclaimfiller.pdf.ClaimFormTemplate
+import org.syntheticdreams.dentalclaimfiller.pdf.CloudMatchResult
 import org.syntheticdreams.dentalclaimfiller.pdf.FormProblem
 import org.syntheticdreams.dentalclaimfiller.pdf.TemplateState
 import org.syntheticdreams.dentalclaimfiller.ui.components.ErrorText
@@ -43,17 +46,38 @@ import org.syntheticdreams.dentalclaimfiller.ui.theme.DcShapes
 
 /** "Claim form imported" card from Setup.dc.html, plus the not-yet-imported and error states. */
 @Composable
-fun ClaimFormCard(template: ClaimFormTemplate) {
+fun ClaimFormCard(template: ClaimFormTemplate, ai: ClaimAi) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by template.state.collectAsState()
     var importing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
+    var matching by remember { mutableStateOf(false) }
+    var matchNote by remember { mutableStateOf<String?>(null) }
+    val resources = LocalContext.current.resources
+
+    fun matchInCloud() {
+        if (matching) return
+        matching = true
+        matchNote = null
+        scope.launch {
+            matchNote = when (val result = template.matchInCloud(ai)) {
+                is CloudMatchResult.Done ->
+                    if (result.added == 0) resources.getString(R.string.form_match_none)
+                    else resources.getQuantityString(R.plurals.form_match_done, result.added, result.added)
+                is CloudMatchResult.Failed -> resources.getString(
+                    if (result.failure.kind == AiFailure.Kind.Offline) R.string.form_match_offline else R.string.form_match_failed,
+                )
+            }
+            matching = false
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         importing = true
         error = null
+        matchNote = null
         scope.launch {
             try {
                 template.import(context.contentResolver, uri)
@@ -85,9 +109,17 @@ fun ClaimFormCard(template: ClaimFormTemplate) {
             title = stringResource(R.string.form_card_none_title)
             body = stringResource(R.string.form_card_none_body)
         }
-        ready.info.fullMatch -> {
+        ready.info.fullMatch && ready.info.cloudMatched == 0 -> {
             title = stringResource(R.string.form_card_title)
             body = stringResource(R.string.form_card_full, ready.info.version, ready.info.matchedFields)
+        }
+        ready.info.fullMatch -> {
+            title = stringResource(R.string.form_card_title)
+            body = stringResource(R.string.form_card_cloud, ready.info.version, ready.info.totalMatched, ready.info.cloudMatched)
+        }
+        ready.info.cloudMatched > 0 -> {
+            title = stringResource(R.string.form_card_title)
+            body = stringResource(R.string.form_card_partial_cloud, ready.info.totalMatched, ready.info.expectedFields, ready.info.cloudMatched)
         }
         else -> {
             title = stringResource(R.string.form_card_title)
@@ -126,5 +158,25 @@ fun ClaimFormCard(template: ClaimFormTemplate) {
             }
         }
         error?.let { ErrorText(stringResource(it)) }
+        if (ready != null && !ready.info.fullMatch && !importing) {
+            // Only the blank form's field names are sent, and only when the user taps this.
+            Text(stringResource(R.string.form_match_caption), style = MaterialTheme.typography.bodySmall, color = DcColors.Muted)
+            OutlinedButton(
+                onClick = ::matchInCloud,
+                enabled = !matching,
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = DcShapes.Input,
+                border = BorderStroke(1.dp, DcColors.Cloud),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = DcColors.CloudTint, contentColor = DcColors.Cloud),
+            ) {
+                Text(
+                    stringResource(if (matching) R.string.form_matching else R.string.form_match_cloud),
+                    fontFamily = BodyFont,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        matchNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = DcColors.InkSoft) }
     }
 }

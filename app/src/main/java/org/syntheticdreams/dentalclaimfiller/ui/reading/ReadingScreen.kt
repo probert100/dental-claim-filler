@@ -55,11 +55,18 @@ import org.syntheticdreams.dentalclaimfiller.ui.theme.DcShapes
 
 /**
  * Extraction in progress (a state the designs do not show). Reads the saved photo on this
- * phone, then opens the review screen. If it cannot be read, the user can try again or
- * type the values; M5 adds the cloud option here.
+ * phone, then opens the review screen. A phone with no on-device model goes to the consent
+ * screen instead ([onNeedsConsent]); after a failure the user can try again, type the
+ * values, or choose the cloud, which also goes through consent.
  */
 @Composable
-fun ReadingScreen(app: DentalClaimApp, id: String, onRead: (String) -> Unit, onCancel: () -> Unit) {
+fun ReadingScreen(
+    app: DentalClaimApp,
+    id: String,
+    onRead: (String) -> Unit,
+    onNeedsConsent: () -> Unit,
+    onCancel: () -> Unit,
+) {
     val reader = app.receiptReader
     val state by reader.state.collectAsState()
     val model by app.onDeviceModel.state.collectAsState()
@@ -70,7 +77,9 @@ fun ReadingScreen(app: DentalClaimApp, id: String, onRead: (String) -> Unit, onC
 
     LaunchedEffect(id) { reader.start(id) }
     LaunchedEffect(state) {
-        if (state is ReadState.Done && (state as ReadState.Done).id == id) onRead(id)
+        val now = state
+        if (now is ReadState.Done && now.id == id) onRead(id)
+        if (now is ReadState.NeedsConsent && now.id == id) onNeedsConsent()
     }
     LaunchedEffect(id, photoVersion) {
         photo = withContext(Dispatchers.IO) {
@@ -130,51 +139,104 @@ fun ReadingScreen(app: DentalClaimApp, id: String, onRead: (String) -> Unit, onC
         }
 
         val current = state
-        val failure = (current as? ReadState.Failed)?.takeIf { it.id == id }?.failure
-        if (failure == null) {
-            val step = (current as? ReadState.Reading)?.takeIf { it.id == id }?.step ?: 1
-            ReadingProgress(step)
-            Text(
-                stringResource(R.string.reading_caption),
-                style = MaterialTheme.typography.bodySmall,
-                color = DcColors.Muted,
-            )
-            SecondaryButton(stringResource(R.string.reading_rotate), onClick = ::rotate)
-            QuietButton(stringResource(R.string.enter_by_hand), onClick = ::byHand)
-        } else {
-            NoticeCard(failureText(failure, model))
-            if (canRetry(failure, model)) {
-                PrimaryButton(stringResource(R.string.try_again), onClick = { reader.start(id, again = true) })
+        val failed = (current as? ReadState.Failed)?.takeIf { it.id == id }
+        val reading = (current as? ReadState.Reading)?.takeIf { it.id == id }
+        when {
+            failed == null && reading?.cloud == true -> {
+                ReadingProgress(step = 1, cloud = true)
+                Text(stringResource(R.string.reading_caption_cloud), style = MaterialTheme.typography.bodySmall, color = DcColors.Muted)
+            }
+            failed == null -> {
+                ReadingProgress(reading?.step ?: 1, cloud = false)
+                Text(
+                    stringResource(R.string.reading_caption),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DcColors.Muted,
+                )
                 SecondaryButton(stringResource(R.string.reading_rotate), onClick = ::rotate)
                 QuietButton(stringResource(R.string.enter_by_hand), onClick = ::byHand)
-            } else {
-                PrimaryButton(stringResource(R.string.enter_by_hand), onClick = ::byHand)
+            }
+            failed.cloud -> {
+                // Trying again sends the photo again, so it goes back through consent.
+                NoticeCard(cloudFailureText(failed.failure))
+                PrimaryButton(stringResource(R.string.try_again), onClick = onNeedsConsent)
+                SecondaryButton(stringResource(R.string.enter_by_hand), onClick = ::byHand)
+            }
+            else -> {
+                val failure = failed.failure
+                NoticeCard(failureText(failure, model))
+                val cloudOffer = offersCloud(failure)
+                if (canRetry(failure, model)) {
+                    PrimaryButton(stringResource(R.string.try_again), onClick = { reader.start(id, again = true) })
+                    if (cloudOffer) CloudOfferButton(onNeedsConsent)
+                    SecondaryButton(stringResource(R.string.reading_rotate), onClick = ::rotate)
+                    QuietButton(stringResource(R.string.enter_by_hand), onClick = ::byHand)
+                } else {
+                    PrimaryButton(stringResource(R.string.enter_by_hand), onClick = ::byHand)
+                    if (cloudOffer) CloudOfferButton(onNeedsConsent)
+                }
             }
         }
     }
 }
 
+/** Opens the consent screen; nothing is sent from here. Outlined in the cloud colour. */
 @Composable
-private fun ReadingProgress(step: Int) {
+private fun CloudOfferButton(onClick: () -> Unit) {
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        shape = DcShapes.Button,
+        border = androidx.compose.foundation.BorderStroke(1.dp, DcColors.Cloud),
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = DcColors.Surface, contentColor = DcColors.Cloud),
+    ) { Text(stringResource(R.string.reading_use_cloud), style = MaterialTheme.typography.labelLarge) }
+}
+
+@Composable
+private fun ReadingProgress(step: Int, cloud: Boolean) {
+    val color = if (cloud) DcColors.Cloud else DcColors.Primary
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(DcShapes.Card)
-            .background(DcColors.PrimaryTint)
+            .background(if (cloud) DcColors.CloudTint else DcColors.PrimaryTint)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        CircularProgressIndicator(color = DcColors.Primary, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
+        CircularProgressIndicator(color = color, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.reading_on_device), style = MaterialTheme.typography.titleMedium, color = DcColors.Primary)
             Text(
-                stringResource(if (step == 1) R.string.reading_step_header else R.string.reading_step_lines),
+                stringResource(if (cloud) R.string.reading_in_cloud else R.string.reading_on_device),
+                style = MaterialTheme.typography.titleMedium,
+                color = color,
+            )
+            Text(
+                stringResource(
+                    when {
+                        cloud -> R.string.reading_step_cloud
+                        step == 1 -> R.string.reading_step_header
+                        else -> R.string.reading_step_lines
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = DcColors.Ink,
             )
         }
     }
+}
+
+/** On-device failures where reading this receipt in the cloud is a sensible next step. */
+private fun offersCloud(failure: AiFailure): Boolean = when (failure.kind) {
+    AiFailure.Kind.FirebaseNotConfigured, AiFailure.Kind.BackgroundBlocked -> false
+    else -> true
+}
+
+@Composable
+private fun cloudFailureText(failure: AiFailure): String = when (failure.kind) {
+    AiFailure.Kind.Offline -> stringResource(R.string.reading_failed_offline)
+    AiFailure.Kind.FirebaseNotConfigured -> stringResource(R.string.reading_failed_no_firebase)
+    else -> stringResource(R.string.reading_failed_cloud)
 }
 
 private fun canRetry(failure: AiFailure, model: OnDeviceModelState): Boolean = when (failure.kind) {

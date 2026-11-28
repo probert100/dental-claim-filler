@@ -189,6 +189,8 @@
     <string name="ready_photo_deleted">Receipt photo deleted. No data was sent anywhere.</string>
     <string name="ready_photo_kept">Receipt photo kept on this phone. No data was sent anywhere.</string>
     <string name="ready_photo_deleted_cloud">Receipt photo deleted. It was sent to the cloud once to be read.</string>
+    <string name="ready_photo_deleted_explained">Receipt photo deleted. Only the procedure codes and descriptions went to the cloud, to explain them.</string>
+    <string name="ready_photo_kept_explained">Receipt photo kept on this phone. Only the procedure codes and descriptions went to the cloud, to explain them.</string>
     <string name="ready_photo_kept_cloud">Receipt photo kept on this phone. It was sent to the cloud once to be read.</string>
     <string name="ready_share">Share PDF</string>
     <string name="ready_print">Print</string>
@@ -196,4 +198,70 @@
     <string name="ready_share_title">Share claim form</string>
     <string name="ready_print_job">Dental claim form</string>
     <string name="ready_open_failed">The PDF could not be opened. Edit the claim and make it again.</string>
+
+    <!-- M5: cloud consent -->
+    <string name="consent_title">This phone can\'t read receipts on its own</string>
+    <string name="consent_body">The on-device model isn\'t available here. You can send this one photo to Google\'s Gemini service to be read, or type the values in yourself.</string>
+    <string name="consent_title_failed">Read this receipt in the cloud?</string>
+    <string name="consent_body_failed">This phone couldn\'t read the receipt just now. You can send this one photo to Google\'s Gemini service to be read, or type the values in yourself.</string>
+    <string name="consent_sent_title">Sent to the cloud, once</string>
+    <string name="consent_sent_body">The receipt photo, including the patient name, date, procedures, and fees printed on it.</string>
+    <string name="consent_stays_title">Stays on this phone</string>
+    <string name="consent_stays_body">Your profile, subscriber ID, dates of birth, and the finished claim form.</string>
+    <string name="consent_caption">You\'ll be asked again for every receipt. Nothing is sent unless you choose it here.</string>
+    <string name="consent_send">Send this photo once</string>
+
+    <!-- M5: reading in the cloud and error states -->
+    <string name="reading_in_cloud">Reading in the cloud</string>
+    <string name="reading_step_cloud">Sending the photo once to Google\'s Gemini service</string>
+    <string name="reading_caption_cloud">Only this photo is sent. Your profile and the finished form stay on this phone.</string>
+    <string name="reading_use_cloud">Read it in the cloud instead</string>
+    <string name="reading_failed_offline">This phone is offline, so the photo was not sent. Connect to the internet and try again, or enter the values by hand.</string>
+    <string name="reading_failed_cloud">The cloud service could not read the receipt. Try again, or enter the values by hand.</string>
+    <string name="home_status_cloud">This phone can\'t read receipts. The cloud is used only if you agree.</string>
+    <string name="home_status_downloading">The on-device model is downloading</string>
+
+    <!-- M5: where your data goes -->
+    <string name="privacy_title">Where your data goes</string>
+    <string name="privacy_model_label">On-device model</string>
+    <string name="privacy_model_ready">Ready on this phone</string>
+    <string name="privacy_model_downloading">Downloading</string>
+    <string name="privacy_model_downloading_progress">Downloading, %1$d of %2$d MB</string>
+    <string name="privacy_model_unavailable">Not available</string>
+    <string name="privacy_model_checking">Checking…</string>
+    <string name="privacy_model_no_firebase">Not set up in this build</string>
+    <string name="privacy_model_simulated">Not available (demo switch is on)</string>
+    <string name="privacy_reading">Reading the receipt</string>
+    <string name="privacy_reading_body">The photo never leaves the phone. If the phone can\'t read it, you are asked before it is sent once.</string>
+    <string name="privacy_explaining">Explaining a procedure</string>
+    <string name="privacy_explaining_body">If the phone can\'t answer, only the procedure code and description go to the cloud.</string>
+    <string name="privacy_matching">Matching a new claim form</string>
+    <string name="privacy_matching_body">Only the blank form\'s field names are sent. None of your details.</string>
+    <string name="privacy_filling">Checking and filling the form</string>
+    <string name="privacy_filling_body">Done by fixed rules on the phone.</string>
+    <string name="badge_this_phone">This phone</string>
+    <string name="badge_phone_first">Phone first</string>
+    <string name="badge_cloud">Cloud</string>
+    <string name="badge_no_ai">No AI</string>
+    <string name="privacy_delete_photo">Delete receipt photo after the PDF is made</string>
+    <string name="privacy_simulate">Demo: act as a phone with no on-device model</string>
+    <string name="privacy_simulate_caption">See the cloud consent prompt</string>
+
+    <!-- M5: procedure explanations -->
+    <string name="explained_on_device">On this phone</string>
+    <string name="explained_in_cloud">Cloud</string>
+
+    <!-- M5: cloud template mapping -->
+    <string name="form_card_cloud">ADA %1$s version · %2$d fields matched, %3$d of them in the cloud</string>
+    <string name="form_card_partial_cloud">%1$d of %2$d fields match, %3$d of them in the cloud.</string>
+    <string name="form_match_cloud">Match the fields in the cloud</string>
+    <string name="form_match_caption">Only the blank form\'s field names are sent. None of your details.</string>
+    <string name="form_matching">Matching fields in the cloud…</string>
+    <string name="form_match_none">The cloud found no more matching fields.</string>
+    <string name="form_match_offline">This phone is offline. Connect to the internet and try again.</string>
+    <string name="form_match_failed">The fields could not be matched. Try again later.</string>
+    <plurals name="form_match_done">
+        <item quantity="one">Matched %d more field in the cloud.</item>
+        <item quantity="other">Matched %d more fields in the cloud.</item>
+    </plurals>
 </resources>

@@ -15,7 +15,11 @@ class ClaimPdfMaker(
 ) {
     suspend fun make(id: String, input: ClaimFormInput): MadePdf = withContext(Dispatchers.IO) {
         check(template.file.exists()) { "No claim form imported" }
-        val fills = ClaimFormValues.build(input, mapping)
+        // A form matched in the cloud uses its own names for some fields.
+        val renames = template.renames
+        val fills = ClaimFormValues.build(input, mapping).map { fill ->
+            renames[fill.pdfName]?.let { fill.copy(pdfName = it) } ?: fill
+        }
         val filled = pdf.fill(template.file, fills)
         forms.save(id, filled.bytes)
         MadePdf(id, ClaimFormValues.filledBoxCount(fills), filled.missingFields)
