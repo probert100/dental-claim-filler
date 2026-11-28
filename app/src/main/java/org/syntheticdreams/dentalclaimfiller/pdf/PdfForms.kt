@@ -1,6 +1,7 @@
 package org.syntheticdreams.dentalclaimfiller.pdf
 
 import android.content.Context
+import android.graphics.Bitmap
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -10,6 +11,7 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
+import com.tom_roush.pdfbox.rendering.PDFRenderer
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.Normalizer
@@ -69,6 +71,12 @@ class PdfForms(context: Context) {
         val out = ByteArrayOutputStream()
         doc.save(out)
         FilledPdf(out.toByteArray(), missing)
+    }
+
+    /** Draws page 1 of a PDF [widthPx] wide, for the thumbnail on the PDF-ready screen. */
+    fun renderFirstPage(pdf: ByteArray, widthPx: Int): Bitmap = PDDocument.load(pdf).use { doc ->
+        val pageWidth = doc.getPage(0).mediaBox.width
+        PDFRenderer(doc).renderImage(0, widthPx / pageWidth)
     }
 
     private fun open(file: File): PDDocument = try {

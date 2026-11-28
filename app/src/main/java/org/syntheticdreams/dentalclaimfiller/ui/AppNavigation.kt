@@ -14,7 +14,23 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.syntheticdreams.dentalclaimfiller.BuildConfig
 import org.syntheticdreams.dentalclaimfiller.DentalClaimApp
+import androidx.compose.ui.res.stringResource
+import org.syntheticdreams.dentalclaimfiller.R
+import org.syntheticdreams.dentalclaimfiller.data.Claim
+import org.syntheticdreams.dentalclaimfiller.data.ClaimsState
+import org.syntheticdreams.dentalclaimfiller.data.DisplayText
+import org.syntheticdreams.dentalclaimfiller.data.Profile
 import org.syntheticdreams.dentalclaimfiller.data.ProfileState
+import org.syntheticdreams.dentalclaimfiller.data.patientName
+import org.syntheticdreams.dentalclaimfiller.pdf.TemplateState
+import org.syntheticdreams.dentalclaimfiller.ui.home.ClaimRowData
+import org.syntheticdreams.dentalclaimfiller.ui.home.ClaimRowStatus
+import org.syntheticdreams.dentalclaimfiller.ui.home.rememberReceiptCapture
+import org.syntheticdreams.dentalclaimfiller.ui.reading.ReadingScreen
+import org.syntheticdreams.dentalclaimfiller.ui.ready.PdfReadyScreen
+import org.syntheticdreams.dentalclaimfiller.ui.review.ReviewScreen
+import org.syntheticdreams.dentalclaimfiller.validate.ClaimRules
+import java.time.LocalDate
 import org.syntheticdreams.dentalclaimfiller.ui.debug.ExtractDebugScreen
 import org.syntheticdreams.dentalclaimfiller.ui.debug.PdfTestScreen
 import org.syntheticdreams.dentalclaimfiller.ui.home.HomeScreen
@@ -30,6 +46,9 @@ sealed interface Route {
     @Serializable data class Dentist(val id: String?) : Route
     @Serializable data object ExtractDebug : Route
     @Serializable data object PdfTest : Route
+    @Serializable data class Reading(val id: String) : Route
+    @Serializable data class Review(val id: String) : Route
+    @Serializable data class PdfReady(val id: String) : Route
 }
 
 private val stackSaver = Saver<List<Route>, String>(
@@ -49,11 +68,16 @@ fun AppNavigation(app: DentalClaimApp) {
     fun push(route: Route) {
         stack = stack + route
     }
-    fun pop() {
-        if (stack.size <= 1) return
-        holder.removeState(stateKey(stack.lastIndex, stack.last()))
-        stack = stack.dropLast(1)
+    /** Replaces the whole stack; screens that are no longer on it drop their saved state. */
+    fun setStack(next: List<Route>) {
+        val keep = next.mapIndexed { i, r -> stateKey(i, r) }.toSet()
+        stack.forEachIndexed { i, r -> stateKey(i, r).let { if (it !in keep) holder.removeState(it) } }
+        stack = next
     }
+    fun pop() {
+        if (stack.size > 1) setStack(stack.dropLast(1))
+    }
+    fun replaceTop(route: Route) = setStack(stack.dropLast(1) + route)
 
     // Screens with unsaved changes register their own handler, which wins over this one.
     BackHandler(enabled = stack.size > 1, onBack = ::pop)
@@ -63,17 +87,50 @@ fun AppNavigation(app: DentalClaimApp) {
         when (route) {
             Route.Home -> {
                 val profileState by app.profileRepository.state.collectAsState()
-                val subscriber = (profileState as? ProfileState.Ready)?.profile?.subscriber
-                // Until M4, both receipt actions open the debug extraction screen in debug builds.
-                val openDebug = { if (BuildConfig.DEBUG) push(Route.ExtractDebug) }
+                val claimsState by app.claimRepository.state.collectAsState()
+                val templateState by app.claimFormTemplate.state.collectAsState()
+                val profile = (profileState as? ProfileState.Ready)?.profile
+                val claims = (claimsState as? ClaimsState.Ready)?.claims.orEmpty()
+                val capture = rememberReceiptCapture(app) { id -> push(Route.Reading(id)) }
                 HomeScreen(
-                    onPhotographReceipt = openDebug,
-                    onChooseFromGallery = openDebug,
+                    onPhotographReceipt = capture.takePhoto,
+                    onChooseFromGallery = capture.chooseFromGallery,
                     onOpenPrivacy = {},
                     onOpenProfile = { push(Route.Profile) },
-                    subscriberName = subscriber?.takeIf { it.isSetUp }?.fullName,
+                    subscriberName = profile?.subscriber?.takeIf { it.isSetUp }?.fullName,
+                    claims = if (profile == null) emptyList() else claimRows(claims, profile, templateState is TemplateState.Ready, stringResource(R.string.home_no_patient)),
+                    onOpenClaim = { id ->
+                        val claim = claims.firstOrNull { it.id == id }
+                        push(if (claim?.form != null) Route.PdfReady(id) else Route.Review(id))
+                    },
+                    notice = when {
+                        capture.failed -> stringResource(R.string.home_photo_failed)
+                        (claimsState as? ClaimsState.Ready)?.wasReset == true -> stringResource(R.string.home_claims_reset)
+                        else -> null
+                    },
+                    preparing = capture.preparing,
+                    onLogoLongPress = if (BuildConfig.DEBUG) ({ push(Route.ExtractDebug) }) else null,
                 )
             }
+            is Route.Reading -> ReadingScreen(
+                app = app,
+                id = route.id,
+                onRead = { replaceTop(Route.Review(it)) },
+                onCancel = ::pop,
+            )
+            is Route.Review -> ReviewScreen(
+                app = app,
+                id = route.id,
+                onBack = ::pop,
+                onOpenProfile = { push(Route.Profile) },
+                onMade = { setStack(listOf(Route.Home, Route.PdfReady(it))) },
+            )
+            is Route.PdfReady -> PdfReadyScreen(
+                app = app,
+                id = route.id,
+                onBack = ::pop,
+                onEdit = { push(Route.Review(route.id)) },
+            )
             Route.Profile -> ProfileScreen(
                 repository = app.profileRepository,
                 onBack = ::pop,
@@ -94,3 +151,22 @@ fun AppNavigation(app: DentalClaimApp) {
 }
 
 private fun stateKey(index: Int, route: Route) = "$index:$route"
+
+/** Rows for Home: newest first, with the same rules the review screen uses for the status. */
+private fun claimRows(claims: List<Claim>, profile: Profile, formImported: Boolean, noPatient: String): List<ClaimRowData> {
+    val today = LocalDate.now()
+    return claims.map { claim ->
+        val status = when {
+            claim.form != null -> ClaimRowStatus.PdfReady
+            else -> ClaimRules.errorCount(ClaimRules.check(claim, profile, formImported, today))
+                .let { if (it > 0) ClaimRowStatus.Issues(it) else ClaimRowStatus.ReadyToMake }
+        }
+        ClaimRowData(
+            id = claim.id,
+            patient = patientName(claim.patientId, profile) ?: claim.patientName.ifBlank { noPatient },
+            detail = listOf(claim.dentist.name, DisplayText.date(claim.dateOfService)).filter { it.isNotBlank() }.joinToString(" · "),
+            amount = claim.linesTotalCents?.let(DisplayText::dollars) ?: "—",
+            status = status,
+        )
+    }
+}

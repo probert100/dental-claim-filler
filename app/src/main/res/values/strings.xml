@@ -91,4 +91,109 @@
     <string name="form_error_password">That PDF is password protected. Use a copy without a password.</string>
     <string name="form_error_no_fields">That PDF has no fillable fields. Use the fillable claim form from your insurer.</string>
     <string name="form_error_other">Could not import that file. Try again.</string>
+    <!-- Home, M4 -->
+    <string name="home_status_ready">PDF ready</string>
+    <string name="home_status_to_make">Ready to make</string>
+    <plurals name="home_status_issues">
+        <item quantity="one">%d issue to fix</item>
+        <item quantity="other">%d issues to fix</item>
+    </plurals>
+    <string name="home_preparing">Opening the photo…</string>
+    <string name="home_photo_failed">That photo could not be opened. Try another one.</string>
+    <string name="home_claims_reset">Your saved claims could not be opened on this phone, so the list starts empty.</string>
+    <string name="home_no_patient">Patient not chosen</string>
+
+    <!-- Reading the receipt -->
+    <string name="reading_title">Reading the receipt</string>
+    <string name="receipt_photo">Receipt photo</string>
+    <string name="reading_on_device">Reading on this phone</string>
+    <string name="reading_step_header">Step 1 of 2: date, dentist and total</string>
+    <string name="reading_step_lines">Step 2 of 2: procedures and fees</string>
+    <string name="reading_caption">The photo does not leave this phone. If the receipt is sideways, rotate it and the app reads it again.</string>
+    <string name="reading_rotate">Rotate photo</string>
+    <string name="enter_by_hand">Enter values by hand</string>
+    <string name="try_again">Try again</string>
+    <string name="reading_failed_no_firebase">This build of the app has no Firebase setup, so it cannot read receipts. Enter the values from the receipt by hand.</string>
+    <string name="reading_failed_downloading_progress">The on-device model is still downloading (%1$d of %2$d MB). Try again when it is done, or enter the values by hand.</string>
+    <string name="reading_failed_downloading">The on-device model is still downloading. Try again when it is done, or enter the values by hand.</string>
+    <string name="reading_failed_unavailable">This phone cannot read receipts on its own. Enter the values from the receipt by hand.</string>
+    <string name="reading_failed_busy">The on-device model is busy right now. Wait a moment and try again.</string>
+    <string name="reading_failed_quota">This phone has used up today\'s on-device reading time. Try again tomorrow, or enter the values by hand.</string>
+    <string name="reading_failed_background">Reading stopped because the app left the screen. Try again.</string>
+    <string name="reading_failed_other">The receipt could not be read. Try again, or enter the values by hand.</string>
+
+    <!-- Review claim -->
+    <string name="review_title">Review claim</string>
+    <string name="back_to_claims">Back to claims</string>
+    <string name="review_receipt">Receipt</string>
+    <string name="read_on_device">Read on this phone</string>
+    <string name="read_in_cloud">Read in the cloud</string>
+    <string name="read_by_hand">Entered by hand</string>
+    <string name="review_view">View</string>
+    <string name="review_view_photo">View the receipt photo</string>
+    <string name="close">Close</string>
+    <string name="review_by_hand_photo">Type the values from the receipt. Tap View to see the photo.</string>
+    <string name="review_by_hand">Type the values from the receipt.</string>
+    <string name="review_partial">Part of the receipt could not be read. Check the values and add anything missing.</string>
+    <plurals name="review_dropped_lines">
+        <item quantity="one">%d line was left out because its code was not D and four digits. Add it if it belongs on the claim.</item>
+        <item quantity="other">%d lines were left out because their codes were not D and four digits. Add them if they belong on the claim.</item>
+    </plurals>
+    <string name="unnamed">No name</string>
+    <string name="review_patient">Patient</string>
+    <string name="review_choose">Choose</string>
+    <string name="review_date_of_service">Date of service</string>
+    <string name="review_dentist">Dentist</string>
+    <string name="review_dentist_as_printed">%1$s, as printed</string>
+    <string name="review_dentist_someone_else">Someone else</string>
+    <string name="review_npi">Dentist NPI (box 54)</string>
+    <string name="review_dentist_more">Show license, address and phone</string>
+    <string name="review_dentist_less">Hide license, address and phone</string>
+    <string name="review_procedures">Procedures</string>
+    <string name="review_add_line">Add a procedure</string>
+    <string name="review_edit_line">Edit procedure</string>
+    <string name="review_code">Code</string>
+    <string name="review_fee">Fee</string>
+    <string name="review_description">Description, as on the receipt</string>
+    <string name="review_line_done">Done</string>
+    <string name="review_remove_line">Remove this procedure</string>
+    <string name="review_fees_add_up">Fees add up to the total</string>
+    <string name="review_total">Total</string>
+    <string name="review_fix">Fix</string>
+    <string name="review_generate">Generate PDF</string>
+    <string name="review_making">Making the PDF…</string>
+    <plurals name="review_issues_left">
+        <item quantity="one">%d issue to fix before the form is ready to mail</item>
+        <item quantity="other">%d issues to fix before the form is ready to mail</item>
+    </plurals>
+    <string name="review_no_issues">No issues. The form is filled on this phone.</string>
+    <string name="review_make_failed">The PDF could not be made. Check that your claim form is imported, then try again.</string>
+    <string name="review_delete">Delete this claim</string>
+    <string name="review_delete_title">Delete this claim?</string>
+    <string name="review_delete_body">The claim, its PDF and the receipt photo are deleted from this phone.</string>
+
+    <!-- PDF ready -->
+    <string name="ready_title">Claim form ready</string>
+    <string name="ready_out_of_date">This claim changed after its PDF was made. Review it and make the PDF again.</string>
+    <string name="ready_review">Review claim</string>
+    <string name="ready_preview">Preview of page 1 of the filled claim form</string>
+    <string name="ready_form">ADA claim form</string>
+    <string name="ready_form_version">ADA claim form, %1$s version</string>
+    <string name="ready_boxes">%1$d boxes filled, 0 issues</string>
+    <string name="ready_boxes_missing">%1$d boxes filled, %2$d fields not on your form</string>
+    <string name="ready_missing_note">Your form is missing some of the fields the app fills. Check the PDF before you mail it.</string>
+    <string name="ready_before_mail">Before you mail it</string>
+    <string name="ready_step_sign">Sign box 36, the patient signature.</string>
+    <string name="ready_step_37">Leave box 37 unsigned. You already paid the dentist, so the payment should come to you.</string>
+    <string name="ready_step_attach">Attach a copy of the receipt.</string>
+    <string name="ready_photo_deleted">Receipt photo deleted. No data was sent anywhere.</string>
+    <string name="ready_photo_kept">Receipt photo kept on this phone. No data was sent anywhere.</string>
+    <string name="ready_photo_deleted_cloud">Receipt photo deleted. It was sent to the cloud once to be read.</string>
+    <string name="ready_photo_kept_cloud">Receipt photo kept on this phone. It was sent to the cloud once to be read.</string>
+    <string name="ready_share">Share PDF</string>
+    <string name="ready_print">Print</string>
+    <string name="ready_edit">Edit this claim</string>
+    <string name="ready_share_title">Share claim form</string>
+    <string name="ready_print_job">Dental claim form</string>
+    <string name="ready_open_failed">The PDF could not be opened. Edit the claim and make it again.</string>
 </resources>

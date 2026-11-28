@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the plain copies made for sharing or printing are exposed; sealed claims are not. -->
+<!-- Only the plain copies made for sharing or printing, and the camera's one new photo, are
+     exposed; sealed claims and photos are not. -->
 <paths>
     <cache-path name="shared" path="shared/" />
+    <cache-path name="capture" path="capture/" />
 </paths>

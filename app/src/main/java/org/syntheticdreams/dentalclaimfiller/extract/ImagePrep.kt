@@ -50,6 +50,23 @@ object ImagePrep {
         if (result !== decoded) decoded.recycle()
         result
     }
+
+    /** The prepared photo as JPEG, for sealed storage until the PDF is made. */
+    fun toJpeg(bitmap: Bitmap): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+        return out.toByteArray()
+    }
+
+    /** Turns a stored JPEG a quarter turn clockwise. */
+    suspend fun rotateJpeg(jpeg: ByteArray): ByteArray = withContext(Dispatchers.Default) {
+        val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: error("Could not decode image")
+        val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(90f) }, true)
+        if (turned !== bitmap) bitmap.recycle()
+        toJpeg(turned).also { turned.recycle() }
+    }
+
+    private const val JPEG_QUALITY = 90
 }
 
 /** Size math for [ImagePrep], kept free of Android types so it is unit tested. */

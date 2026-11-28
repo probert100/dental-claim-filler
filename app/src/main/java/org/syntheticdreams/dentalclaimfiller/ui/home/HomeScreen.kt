@@ -1,6 +1,13 @@
 package org.syntheticdreams.dentalclaimfiller.ui.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.res.pluralStringResource
+import org.syntheticdreams.dentalclaimfiller.ui.components.NoticeCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,7 +49,22 @@ import org.syntheticdreams.dentalclaimfiller.ui.theme.DcShapes
 import org.syntheticdreams.dentalclaimfiller.ui.theme.DentalClaimTheme
 import org.syntheticdreams.dentalclaimfiller.ui.theme.SectionLabelStyle
 
-/** Home screen (docs/design-source/Main.dc.html), first-run state with no claims yet. */
+/** One row of "Recent claims". */
+data class ClaimRowData(
+    val id: String,
+    val patient: String,
+    val detail: String,
+    val amount: String,
+    val status: ClaimRowStatus,
+)
+
+sealed interface ClaimRowStatus {
+    data object PdfReady : ClaimRowStatus
+    data class Issues(val count: Int) : ClaimRowStatus
+    data object ReadyToMake : ClaimRowStatus
+}
+
+/** Home screen (docs/design-source/Main.dc.html). */
 @Composable
 fun HomeScreen(
     onPhotographReceipt: () -> Unit,
@@ -51,26 +73,73 @@ fun HomeScreen(
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
     subscriberName: String? = null,
+    claims: List<ClaimRowData> = emptyList(),
+    onOpenClaim: (String) -> Unit = {},
+    notice: String? = null,
+    preparing: Boolean = false,
+    onLogoLongPress: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(DcColors.Ground)
             .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        HomeHeader(onOpenPrivacy)
+        HomeHeader(onOpenPrivacy, onLogoLongPress)
         OnDeviceStatusChip()
-        NewClaimCard(onPhotographReceipt, onChooseFromGallery)
-        RecentClaimsEmpty()
-        Spacer(Modifier.weight(1f))
+        notice?.let { NoticeCard(it) }
+        NewClaimCard(onPhotographReceipt, onChooseFromGallery, preparing)
+        if (claims.isEmpty()) RecentClaimsEmpty() else RecentClaims(claims, onOpenClaim)
         ProfileRow(onOpenProfile, subscriberName)
     }
 }
 
 @Composable
-private fun HomeHeader(onOpenPrivacy: () -> Unit) {
+private fun RecentClaims(claims: List<ClaimRowData>, onOpenClaim: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.home_recent_claims).uppercase(), style = SectionLabelStyle)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(DcShapes.Card)
+                .background(DcColors.Surface)
+                .border(1.dp, DcColors.Border, DcShapes.Card),
+        ) {
+            claims.forEachIndexed { i, row ->
+                if (i > 0) HorizontalDivider(color = DcColors.Divider, thickness = 1.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { onOpenClaim(row.id) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(row.patient, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DcColors.Ink, maxLines = 1)
+                        Text(row.detail, style = MaterialTheme.typography.bodySmall, color = DcColors.Muted, maxLines = 1)
+                    }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(row.amount, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DcColors.Ink)
+                        val (text, color) = when (val status = row.status) {
+                            ClaimRowStatus.PdfReady -> stringResource(R.string.home_status_ready) to DcColors.Primary
+                            ClaimRowStatus.ReadyToMake -> stringResource(R.string.home_status_to_make) to DcColors.Muted
+                            is ClaimRowStatus.Issues -> pluralStringResource(R.plurals.home_status_issues, status.count, status.count) to DcColors.Error
+                        }
+                        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = color)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeHeader(onOpenPrivacy: () -> Unit, onLogoLongPress: (() -> Unit)?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -81,7 +150,8 @@ private fun HomeHeader(onOpenPrivacy: () -> Unit) {
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(DcColors.Primary),
+                    .background(DcColors.Primary)
+                    .then(if (onLogoLongPress != null) Modifier.combinedClickable(onClick = {}, onLongClick = onLogoLongPress) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
@@ -129,7 +199,7 @@ private fun OnDeviceStatusChip() {
 }
 
 @Composable
-private fun NewClaimCard(onPhotographReceipt: () -> Unit, onChooseFromGallery: () -> Unit) {
+private fun NewClaimCard(onPhotographReceipt: () -> Unit, onChooseFromGallery: () -> Unit, preparing: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -146,19 +216,29 @@ private fun NewClaimCard(onPhotographReceipt: () -> Unit, onChooseFromGallery: (
         )
         Button(
             onClick = onPhotographReceipt,
+            enabled = !preparing,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             shape = DcShapes.Button,
-            colors = ButtonDefaults.buttonColors(containerColor = DcColors.Surface, contentColor = DcColors.Ink),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = DcColors.Surface,
+                contentColor = DcColors.Ink,
+                disabledContainerColor = DcColors.OnDark,
+                disabledContentColor = DcColors.Ink,
+            ),
             elevation = null,
         ) {
             Icon(DcIcons.Camera, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.home_photograph_receipt), style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(if (preparing) R.string.home_preparing else R.string.home_photograph_receipt),
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
         TextButton(
             onClick = onChooseFromGallery,
+            enabled = !preparing,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp),

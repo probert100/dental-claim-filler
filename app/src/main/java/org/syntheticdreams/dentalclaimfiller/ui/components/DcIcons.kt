@@ -45,6 +45,12 @@ object DcIcons {
     val Back: ImageVector by lazy { strokeIcon("Back", "M15 5l-7 7 7 7") }
     val Plus: ImageVector by lazy { strokeIcon("Plus", "M12 5v14", "M5 12h14") }
     val ChevronRight: ImageVector by lazy { strokeIcon("ChevronRight", "M9 5l7 7-7 7") }
+    val ChevronDown: ImageVector by lazy { strokeIcon("ChevronDown", "M6 9l6 6 6-6") }
+    val Check: ImageVector by lazy { strokeIcon("Check", "M5 12.5l4.5 4.5L19 7.5") }
+    val Warning: ImageVector by lazy { strokeIcon("Warning", "M12 4l9 16H3z", "M12 10v4", "M12 17v.5") }
+    val Close: ImageVector by lazy { strokeIcon("Close", "M6 6l12 12", "M18 6L6 18") }
+    val Share: ImageVector by lazy { strokeIcon("Share", "M12 15V4", "M8 8l4-4 4 4", "M5 13v6h14v-6") }
+    val Rotate: ImageVector by lazy { strokeIcon("Rotate", "M20 11a8 8 0 1 0-2.3 5.7", "M20 4v7h-7") }
     val Alert: ImageVector by lazy {
         strokeIcon(
             "Alert",

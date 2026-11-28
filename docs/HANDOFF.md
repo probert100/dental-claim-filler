@@ -71,6 +71,31 @@ gitignored `samples-private/`. Still to do:
 import the real blank form on the Pixel and check the fill against the printed form artwork.
 Debug APK is about 29 MB (PdfBox and Bouncy Castle); minify in M6 if size matters.
 
+Nov 28, 2026: **M4 done on the emulator; the Pixel run is still needed.** The real flow
+replaces the debug screen: Home's camera button uses the system camera app (no camera
+permission; the camera's file in `cache/capture/` is deleted as soon as the photo is
+prepared) and the gallery button uses the photo picker. The prepared photo is sealed in
+`files/receipts/` under a new claim id. "Reading the receipt" (`ui/reading`) runs both
+requests on this phone through `extract/ReceiptReader` (app-scoped, so rotation does not
+restart it), with rotate, try again and "Enter values by hand"; hard failures (no model,
+downloading, busy, quota, background) stop there, soft ones open review with a notice.
+`extract/ReceiptToClaim` and `ProfileMatch` (unit tested) turn the receipt into a draft:
+the patient is matched by name, the dentist by name or phone against saved dentists.
+`validate/ClaimRules` (unit tested) implements section 7: NPI, codes, 1 to 10 lines, dates,
+the box 18 Self rule (error with a Fix that picks the named person), fees vs. total
+(warning), plus subscriber name and ID, imported form, and the patient's date of birth
+(warning). Review (`ui/review`) saves edits as you type; editing a claim that has a PDF
+deletes that PDF and makes it a draft again. "Generate PDF" fills the form, adds or updates
+the dentist in Your details, and deletes the receipt photo. PDF ready (`ui/ready`) shows
+page 1 drawn by PdfBox, the mailing steps, a chip that says what happened to the photo,
+Share, Print and Edit. Claims live in one sealed file, `files/claims.bin`. Home lists them
+with "PDF ready", "N issues to fix" or "Ready to make". The debug extraction screen now
+opens with a long press on the Home logo (debug builds only). Checked on the Android 17
+emulator: camera capture, gallery pick, by-hand entry, the NPI error and a bad code fixed on
+review, generate, the thumbnail, Share (opened in the system print preview with all values),
+edit after generating, restart. Not checked: on-device extraction into review (no model on
+the emulator), which needs the Pixel.
+
 The original handoff contains:
 
 | Path | What it is |
