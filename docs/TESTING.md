@@ -37,12 +37,19 @@ names are sent.
 
 ## 3. Photograph a receipt
 
-On Home, tap **Photograph a receipt** (or **Choose from gallery**). Any itemized dental
-receipt works, printed or handwritten with ticked rows.
+The release page has a fictional sample receipt, `sample-receipt.png`: Maple Street Dental,
+patient Sam Avery, 11/24/2026, three procedures, $255.00. Print it or show it on another
+screen. Any itemized dental receipt also works, printed or handwritten with ticked rows.
+
+On Home, tap **Photograph a receipt** (or **Choose from gallery** if you saved the image to
+the phone).
 
 - With Gemini Nano, "Reading on this phone" runs in two steps, then the review opens.
 - Without it, the consent screen explains what would be sent. Tap **Send this photo once**
   to read it in the cloud, or **Enter values by hand**.
+
+With the sample, the review should show Sam Avery as the patient, 11/24/2026, D0120, D0274
+and D1110 with fees of $70.00, $65.00 and $120.00, and "Fees add up to the total".
 
 No receipt at hand? Pick any photo and choose **Enter values by hand**.
 
@@ -50,10 +57,13 @@ No receipt at hand? Pick any photo and choose **Enter values by hand**.
 
 - The receipt strip says "Read on this phone" or "Read in the cloud".
 - Each procedure has a short explanation, labelled "On this phone" or "Cloud".
-- Try an error: type an 11-digit number in **Dentist NPI**. The field turns red ("11 digits
-  entered. An NPI has exactly 10.") and **Generate PDF** is disabled until you fix it.
-- Try the box 18 rule: if the receipt names Sam Avery but the patient is Jordan, a banner
-  says so, and **Fix** picks the right person.
+- The dentist's NPI (box 54) is not read from receipts, so it starts empty and red. The
+  sample prints it: type `1234567893`. Try an 11-digit number first: the field says "11
+  digits entered. An NPI has exactly 10." and **Generate PDF** stays disabled until you fix
+  it. Next time, the saved dentist fills it in.
+- Try the box 18 rule: switch **Patient** to Jordan Avery. The receipt names Sam, so a
+  banner says "Box 18 says Self, but Sam Avery is not the subscriber.", and **Fix** switches
+  back to Sam.
 
 ## 5. Generate and share
 
