@@ -47,7 +47,22 @@ object FieldRules {
             val unit = if (compact.length == 1) "digit" else "digits"
             return "${compact.length} $unit entered. An NPI has exactly 10."
         }
+        if (!npiCheckDigitOk(compact)) return "This is not a valid NPI. Check the digits with the dentist's office."
         return null
+    }
+
+    /** The NPI's last digit is a Luhn check digit over "80840" plus the first nine digits. */
+    internal fun npiCheckDigitOk(tenDigits: String): Boolean {
+        var sum = 0
+        ("80840" + tenDigits).reversed().forEachIndexed { i, c ->
+            var d = c - '0'
+            if (i % 2 == 1) {
+                d *= 2
+                if (d > 9) d -= 9
+            }
+            sum += d
+        }
+        return sum % 10 == 0
     }
 }
 

@@ -58,6 +58,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.nullable
 import org.syntheticdreams.dentalclaimfiller.DentalClaimApp
 import org.syntheticdreams.dentalclaimfiller.R
+import org.syntheticdreams.dentalclaimfiller.extract.ImagePrep
 import org.syntheticdreams.dentalclaimfiller.data.Claim
 import org.syntheticdreams.dentalclaimfiller.data.ClaimLine
 import org.syntheticdreams.dentalclaimfiller.data.ClaimsState
@@ -80,6 +81,7 @@ import org.syntheticdreams.dentalclaimfiller.ui.components.IssueBanner
 import org.syntheticdreams.dentalclaimfiller.ui.components.LoadingScreen
 import org.syntheticdreams.dentalclaimfiller.ui.components.NoticeCard
 import org.syntheticdreams.dentalclaimfiller.ui.components.PrimaryButton
+import org.syntheticdreams.dentalclaimfiller.ui.components.SecondaryButton
 import org.syntheticdreams.dentalclaimfiller.ui.components.QuietButton
 import org.syntheticdreams.dentalclaimfiller.ui.components.ScreenHeader
 import org.syntheticdreams.dentalclaimfiller.ui.components.jsonSaver
@@ -114,6 +116,7 @@ fun ReviewScreen(
     id: String,
     onBack: () -> Unit,
     onOpenProfile: () -> Unit,
+    onReadAgain: (String) -> Unit,
     onMade: (String) -> Unit,
 ) {
     val claimsState by app.claimRepository.state.collectAsState()
@@ -128,7 +131,7 @@ fun ReviewScreen(
         LaunchedEffect(Unit) { onBack() }
         return LoadingScreen()
     }
-    ReviewContent(app, saved, profile, templateState is TemplateState.Ready, onBack, onOpenProfile, onMade)
+    ReviewContent(app, saved, profile, templateState is TemplateState.Ready, onBack, onOpenProfile, onReadAgain, onMade)
 }
 
 @Composable
@@ -139,6 +142,7 @@ private fun ReviewContent(
     formImported: Boolean,
     onBack: () -> Unit,
     onOpenProfile: () -> Unit,
+    onReadAgain: (String) -> Unit,
     onMade: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -165,16 +169,6 @@ private fun ReviewContent(
         draft = draft.copy(patientId = patientId, patientName = patientName(patientId, profile).orEmpty())
     }
 
-    val issues = ClaimRules.check(draft, profile, formImported, LocalDate.now())
-    val errors = ClaimRules.errorCount(issues)
-    fun inline(where: Where) = issues.firstOrNull { it.where == where && it.level == Level.Error }?.message
-    val fixLabel = stringResource(R.string.review_fix)
-    fun fixAction(issue: Issue): (() -> Unit)? = when (val fix = issue.fix) {
-        is Fix.ChoosePatient -> { { choosePatient(fix.patientId) } }
-        Fix.OpenProfile -> onOpenProfile
-        null -> null
-    }
-
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(draft.id) {
         photo = withContext(Dispatchers.IO) {
@@ -182,9 +176,39 @@ private fun ReviewContent(
         }
     }
 
+    // A sideways or misread photo: turn it a quarter and read it again. The new reading
+    // replaces this draft's values.
+    var turning by rememberSaveable { mutableStateOf(false) }
+    var rereading by remember { mutableStateOf(false) }
+    fun readAgain(quarterTurns: Int) {
+        if (rereading) return
+        rereading = true
+        turning = false
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                app.receiptPhotos.read(draft.id)?.let { app.receiptPhotos.save(draft.id, ImagePrep.rotateJpeg(it, quarterTurns)) }
+            }
+            app.receiptReader.start(draft.id, again = true)
+            onReadAgain(draft.id)
+        }
+    }
+
+    val issues = ClaimRules.check(draft, profile, formImported, LocalDate.now())
+    val errors = ClaimRules.errorCount(issues)
+    fun inline(where: Where) = issues.firstOrNull { it.where == where && it.level == Level.Error }?.message
+    val fixLabel = stringResource(R.string.review_fix)
+    val readAgainLabel = stringResource(R.string.review_fix_read_again)
+    fun fixAction(issue: Issue): (() -> Unit)? = when (val fix = issue.fix) {
+        is Fix.ChoosePatient -> { { choosePatient(fix.patientId) } }
+        Fix.OpenProfile -> onOpenProfile
+        Fix.ReadAgain -> if (photo != null) { { turning = true } } else null
+        null -> null
+    }
+
     FormScreen {
         ScreenHeader(title = stringResource(R.string.review_title), onBack = onBack, backLabel = stringResource(R.string.back_to_claims))
         ReceiptStrip(photo, draft.dentist.name, draft.readBy, onView = { viewing = true })
+        if (photo != null) QuietButton(stringResource(R.string.review_read_again), onClick = { turning = true })
 
         if (draft.readBy == ReadBy.Hand) NoticeCard(stringResource(if (photo != null) R.string.review_by_hand_photo else R.string.review_by_hand))
         if (draft.receipt.partial) NoticeCard(stringResource(R.string.review_partial))
@@ -233,9 +257,10 @@ private fun ReviewContent(
             onShown = { line -> app.explainer.request(line.code, line.description) },
         )
 
-        issues.filter { it.where in BANNERS || (it.where == Where.Patient && it.level == Level.Warning) }.forEach { issue ->
+        issues.filter { it.where in BANNERS || (it.where in WARNING_BANNERS && it.level == Level.Warning) }.forEach { issue ->
             val action = fixAction(issue)
-            IssueBanner(issue.message, isError = issue.level == Level.Error, fixLabel = fixLabel.takeIf { action != null }, onFix = action)
+            val label = if (issue.fix == Fix.ReadAgain) readAgainLabel else fixLabel
+            IssueBanner(issue.message, isError = issue.level == Level.Error, fixLabel = label.takeIf { action != null }, onFix = action)
         }
 
         if (makeFailed) IssueBanner(stringResource(R.string.review_make_failed), isError = true, fixLabel = null, onFix = null)
@@ -287,6 +312,7 @@ private fun ReviewContent(
         )
     }
     if (viewing) photo?.let { PhotoViewer(it, onClose = { viewing = false }) }
+    if (turning) photo?.let { TurnDialog(it, onRead = ::readAgain, onClose = { turning = false }) }
     if (confirmDelete) {
         ConfirmRemoveDialog(
             title = stringResource(R.string.review_delete_title),
@@ -301,7 +327,10 @@ private fun ReviewContent(
     }
 }
 
-private val BANNERS = setOf(Where.Profile, Where.Form, Where.Relationship)
+private val BANNERS = setOf(Where.Profile, Where.Form, Where.Relationship, Where.Read)
+
+/** Warnings with no field of their own to sit under (field rows show errors only). */
+private val WARNING_BANNERS = setOf(Where.Patient, Where.Date)
 
 @Composable
 private fun ReceiptStrip(photo: Bitmap?, dentistName: String, readBy: ReadBy, onView: () -> Unit) {
@@ -579,6 +608,41 @@ private fun LineDialog(line: ClaimLine, isNew: Boolean, onSave: (ClaimLine) -> U
             )
             if (!isNew) QuietButton(stringResource(R.string.review_remove_line), onClick = onRemove)
             QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun TurnDialog(photo: Bitmap, onRead: (quarterTurns: Int) -> Unit, onClose: () -> Unit) {
+    var turns by rememberSaveable { mutableStateOf(0) }
+    var shown by remember { mutableStateOf(photo) }
+    LaunchedEffect(turns) {
+        shown = withContext(Dispatchers.Default) { ImagePrep.turn(photo, turns) }
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(R.string.review_turn_title),
+                fontFamily = BodyFont,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+            )
+            Image(
+                shown.asImageBitmap(),
+                contentDescription = stringResource(R.string.receipt_photo),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SecondaryButton(stringResource(R.string.review_turn_left), onClick = { turns -= 1 }, modifier = Modifier.weight(1f))
+                SecondaryButton(stringResource(R.string.review_turn_right), onClick = { turns += 1 }, modifier = Modifier.weight(1f))
+            }
+            PrimaryButton(stringResource(R.string.review_turn_read), onClick = { onRead(turns) })
+            QuietButton(stringResource(R.string.cancel), onClick = onClose, modifier = Modifier.fillMaxWidth())
         }
     }
 }

@@ -58,12 +58,20 @@ object ImagePrep {
         return out.toByteArray()
     }
 
-    /** Turns a stored JPEG a quarter turn clockwise. */
-    suspend fun rotateJpeg(jpeg: ByteArray): ByteArray = withContext(Dispatchers.Default) {
+    /** Turns a stored JPEG by [quarterTurns] quarter turns clockwise (negative: counterclockwise). */
+    suspend fun rotateJpeg(jpeg: ByteArray, quarterTurns: Int = 1): ByteArray = withContext(Dispatchers.Default) {
+        if (quarterTurns.mod(4) == 0) return@withContext jpeg
         val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: error("Could not decode image")
-        val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(90f) }, true)
+        val turned = turn(bitmap, quarterTurns)
         if (turned !== bitmap) bitmap.recycle()
         toJpeg(turned).also { turned.recycle() }
+    }
+
+    /** A turned copy of [bitmap] (or [bitmap] itself for a whole turn). Does not recycle it. */
+    fun turn(bitmap: Bitmap, quarterTurns: Int): Bitmap {
+        val degrees = 90 * quarterTurns.mod(4)
+        if (degrees == 0) return bitmap
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
     }
 
     private const val JPEG_QUALITY = 90

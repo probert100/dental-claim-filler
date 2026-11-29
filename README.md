@@ -176,6 +176,12 @@ claims by hand, check them and fill the form. To turn the AI features on:
   ("Aver" for "Avery", "0000" for "00000"), which is why the values fill the screen unsaved
   for you to check. Its first answers put the family name in the first-name field; the
   schema now asks for the family name first, in the order licenses print it.
+- A real, dense tick-box receipt photographed sideways and from a distance was beyond
+  Gemini Nano: it made up procedure codes in a counting sequence and copied one fee onto
+  unmarked rows, even after the photo was turned upright. The review screen now flags
+  that pattern ("These procedure codes look made up"), checks the NPI's check digit and
+  warns about dates over a year old. "Turn the photo and read again" opens a preview to turn
+  the photo either way before reading it once more.
 - Tested on an Android 17 emulator, which has no on-device model: the cloud fallback with
   consent, cloud explanations, cloud form matching, offline handling, review, PDF filling,
   sharing and printing.

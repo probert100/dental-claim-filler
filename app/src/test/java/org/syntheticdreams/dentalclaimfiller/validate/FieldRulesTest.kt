@@ -55,8 +55,11 @@ class FieldRulesTest {
     }
 
     @Test fun npiNeedsExactlyTenDigits() {
-        assertNull(FieldRules.npi("1234567890"))
-        assertNull(FieldRules.npi("123 456 7890"))
+        assertNull(FieldRules.npi("1234567893"))
+        assertNull(FieldRules.npi("123 456 7893"))
+        // The last digit is a check digit, so a typo or a made-up number is caught.
+        assertEquals("This is not a valid NPI. Check the digits with the dentist's office.", FieldRules.npi("1234567890"))
+        assertEquals("This is not a valid NPI. Check the digits with the dentist's office.", FieldRules.npi("1111111111"))
         assertEquals("11 digits entered. An NPI has exactly 10.", FieldRules.npi("12345678901"))
         assertEquals("1 digit entered. An NPI has exactly 10.", FieldRules.npi("1"))
         assertEquals("An NPI has digits only.", FieldRules.npi("12345A7890"))

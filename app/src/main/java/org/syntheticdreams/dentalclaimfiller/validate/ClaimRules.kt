@@ -3,6 +3,7 @@ package org.syntheticdreams.dentalclaimfiller.validate
 import org.syntheticdreams.dentalclaimfiller.data.Claim
 import org.syntheticdreams.dentalclaimfiller.data.DisplayText
 import org.syntheticdreams.dentalclaimfiller.data.Profile
+import org.syntheticdreams.dentalclaimfiller.data.ReadBy
 import org.syntheticdreams.dentalclaimfiller.extract.ProfileMatch
 import java.time.LocalDate
 
@@ -10,12 +11,14 @@ import java.time.LocalDate
 enum class Level { Error, Warning }
 
 /** Where the review screen shows an issue. Field issues sit under their field; the rest are banners. */
-enum class Where { Profile, Form, Patient, Relationship, Date, Npi, Lines, Line, Total }
+enum class Where { Profile, Form, Patient, Relationship, Date, Npi, Lines, Line, Total, Read }
 
 /** A one-tap fix offered next to an issue. */
 sealed interface Fix {
     data class ChoosePatient(val patientId: String) : Fix
     data object OpenProfile : Fix
+    /** Turn the receipt photo a quarter and read it again. */
+    data object ReadAgain : Fix
 }
 
 data class Issue(
@@ -43,9 +46,18 @@ object ClaimRules {
 
         checkPatient(claim, profile)
 
+        val dateProblem = FieldRules.pastDate(claim.dateOfService, today)
         when {
             claim.dateOfService.isBlank() -> add(Issue(Level.Error, Where.Date, "Enter the date of service."))
-            else -> FieldRules.pastDate(claim.dateOfService, today)?.let { add(Issue(Level.Error, Where.Date, it)) }
+            dateProblem != null -> add(Issue(Level.Error, Where.Date, dateProblem))
+            isOverAYearAgo(claim.dateOfService, today) -> add(
+                Issue(
+                    Level.Warning,
+                    Where.Date,
+                    "The date of service is more than a year ago. Many insurers only accept claims " +
+                        "within 12 months of the visit. Check the date on the receipt.",
+                ),
+            )
         }
 
         when {
@@ -55,11 +67,72 @@ object ClaimRules {
 
         checkLines(claim)
 
+        if (claim.readBy != ReadBy.Hand && looksMisread(claim)) {
+            add(
+                Issue(
+                    Level.Warning,
+                    Where.Read,
+                    "These procedure codes look made up rather than read from the receipt. Check each " +
+                        "one against the photo. If the photo is sideways, turn it and read it again.",
+                    fix = Fix.ReadAgain,
+                ),
+            )
+        }
+
         val linesTotal = claim.linesTotalCents
         val receiptTotal = claim.receipt.totalCents
         if (linesTotal != null && receiptTotal != null && linesTotal != receiptTotal) {
-            add(Issue(Level.Warning, Where.Total, "The receipt total is ${DisplayText.dollars(receiptTotal)}."))
+            add(
+                Issue(
+                    Level.Warning,
+                    Where.Total,
+                    "These add up to ${DisplayText.dollars(linesTotal)}, but the receipt total reads ${DisplayText.dollars(receiptTotal)}.",
+                ),
+            )
         }
+    }
+
+    /**
+     * When a small model cannot read the codes on a photo (sideways, blurry, far away, a dense
+     * tick-box list) it makes them up, and made-up codes have a shape real ones don't:
+     * - one description and fee repeated under three or more different codes (a real receipt
+     *   repeats a code, one filling per tooth, not a description under new codes);
+     * - four or more codes in a row that count up in equal steps, like D1510, D1520, D1530.
+     */
+    internal fun looksMisread(claim: Claim): Boolean {
+        val coded = claim.lines.filter { it.normalizedCode != null }
+        val repeated = coded
+            .filter { it.description.isNotBlank() }
+            .groupBy { it.description.trim().lowercase() to it.feeCents }
+            .values
+            .any { group -> group.mapNotNull { it.normalizedCode }.distinct().size >= 3 }
+        return repeated || hasCountingRun(coded.mapNotNull { it.normalizedCode?.drop(1)?.toIntOrNull() })
+    }
+
+    private fun hasCountingRun(numbers: List<Int>, length: Int = 4): Boolean {
+        var run = 1
+        var step = 0
+        for (i in 1 until numbers.size) {
+            val d = numbers[i] - numbers[i - 1]
+            when {
+                d > 0 && d == step -> run++
+                d > 0 -> { step = d; run = 2 }
+                else -> { step = 0; run = 1 }
+            }
+            if (run >= length) return true
+        }
+        return false
+    }
+
+    internal fun isOverAYearAgo(date: String, today: LocalDate): Boolean {
+        val digits = DateText.digitsOf(date)
+        if (digits.length != DateText.MAX_DIGITS) return false
+        val parsed = try {
+            LocalDate.of(digits.substring(4).toInt(), digits.substring(0, 2).toInt(), digits.substring(2, 4).toInt())
+        } catch (e: java.time.DateTimeException) {
+            return false
+        }
+        return parsed.isBefore(today.minusYears(1))
     }
 
     private fun MutableList<Issue>.checkPatient(claim: Claim, profile: Profile) {

@@ -160,6 +160,12 @@
     <string name="review_fees_add_up">Fees add up to the total</string>
     <string name="review_total">Total</string>
     <string name="review_fix">Fix</string>
+    <string name="review_fix_read_again">Turn and read again</string>
+    <string name="review_read_again">Turn the photo and read again</string>
+    <string name="review_turn_title">Turn the photo until the text is upright, then read it again. The new reading replaces these values.</string>
+    <string name="review_turn_left">Turn left</string>
+    <string name="review_turn_right">Turn right</string>
+    <string name="review_turn_read">Read again</string>
     <string name="review_generate">Generate PDF</string>
     <string name="review_making">Making the PDF…</string>
     <plurals name="review_issues_left">

@@ -154,6 +154,7 @@ fun AppNavigation(app: DentalClaimApp) {
                 id = route.id,
                 onBack = ::pop,
                 onOpenProfile = { push(Route.Profile) },
+                onReadAgain = { replaceTop(Route.Reading(it)) },
                 onMade = { setStack(listOf(Route.Home, Route.PdfReady(it))) },
             )
             is Route.PdfReady -> PdfReadyScreen(

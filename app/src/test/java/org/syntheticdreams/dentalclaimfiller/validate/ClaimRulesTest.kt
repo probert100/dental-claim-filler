@@ -8,6 +8,7 @@ import org.syntheticdreams.dentalclaimfiller.data.ClaimLine
 import org.syntheticdreams.dentalclaimfiller.data.Dentist
 import org.syntheticdreams.dentalclaimfiller.data.FamilyMember
 import org.syntheticdreams.dentalclaimfiller.data.Profile
+import org.syntheticdreams.dentalclaimfiller.data.ReadBy
 import org.syntheticdreams.dentalclaimfiller.data.ReceiptFacts
 import org.syntheticdreams.dentalclaimfiller.data.Relationship
 import org.syntheticdreams.dentalclaimfiller.data.Subscriber
@@ -128,8 +129,51 @@ class ClaimRulesTest {
         val issue = only(good.copy(receipt = good.receipt.copy(totalCents = 20000)))
         assertEquals(Level.Warning, issue.level)
         assertEquals(Where.Total, issue.where)
-        assertEquals("The receipt total is $200.00.", issue.message)
+        assertEquals("These add up to $190.00, but the receipt total reads $200.00.", issue.message)
         assertEquals(0, ClaimRules.errorCount(listOf(issue)))
+    }
+
+    @Test fun oneLineRepeatedUnderSequentialCodesLooksMisread() {
+        // What Gemini Nano returned for a sideways photo: made-up codes, one description and fee.
+        val made = (1..5).map { ClaimLine(id = "r$it", code = "D11${it}0", description = "Composite Fillings", fee = "150") }
+        val claim = good.copy(lines = made, readBy = ReadBy.OnDevice, receipt = good.receipt.copy(totalCents = 75000))
+        val issue = only(claim)
+        assertEquals(Where.Read, issue.where)
+        assertEquals(Level.Warning, issue.level)
+        assertEquals(Fix.ReadAgain, issue.fix)
+        // Typed by hand: the user wrote them, so no reading warning.
+        assertTrue(issues(claim.copy(readBy = ReadBy.Hand)).none { it.where == Where.Read })
+    }
+
+    @Test fun codesCountingUpInEqualStepsLookMisread() {
+        // Upright, Nano read the printed row names but numbered them itself.
+        val names = listOf("Initial Exam", "Periodic Exam", "Emergency Exam", "Radiography")
+        val made = names.mapIndexed { i, n -> ClaimLine(id = "m$i", code = "D15${i + 1}0", description = n, fee = "70") }
+        val claim = good.copy(lines = made, readBy = ReadBy.OnDevice, receipt = good.receipt.copy(totalCents = 28000))
+        assertEquals(Fix.ReadAgain, only(claim).fix)
+        // Three in a row is not enough: D0210, D0220, D0230 can all be real.
+        val three = listOf("D0120", "D0210", "D0220", "D0230").mapIndexed { i, c -> ClaimLine(id = "t$i", code = c, description = "Row $i", fee = "${50 + i}") }
+        val real = good.copy(lines = three, readBy = ReadBy.OnDevice, receipt = good.receipt.copy(totalCents = 20600))
+        assertEquals(emptyList<Issue>(), issues(real))
+    }
+
+    @Test fun oneCodeOnSeveralTeethIsNotMisread() {
+        val fillings = (1..4).map { ClaimLine(id = "f$it", code = "D2391", description = "Resin filling", fee = "150") }
+        val claim = good.copy(lines = fillings, readBy = ReadBy.OnDevice, receipt = good.receipt.copy(totalCents = 60000))
+        assertEquals(emptyList<Issue>(), issues(claim))
+    }
+
+    @Test fun dateOverAYearAgoIsAWarning() {
+        val issue = only(good.copy(dateOfService = "10/20/2010"))
+        assertEquals(Where.Date, issue.where)
+        assertEquals(Level.Warning, issue.level)
+        assertEquals(emptyList<Issue>(), issues(good.copy(dateOfService = "11/29/2025")))
+    }
+
+    @Test fun npiWithAWrongCheckDigitIsAnError() {
+        val issue = only(good.copy(dentist = good.dentist.copy(npi = "1111111111")))
+        assertEquals(Where.Npi, issue.where)
+        assertEquals(Level.Error, issue.level)
     }
 
     @Test fun profileAndFormAreNeeded() {
