@@ -24,8 +24,11 @@ interface ClaimAi {
     /** Request 1 of receipt extraction, on this phone only. */
     suspend fun extractHeader(receipt: Bitmap): AiResult<ReceiptHeader>
 
-    /** Request 2 of receipt extraction, on this phone only. */
-    suspend fun extractProcedures(receipt: Bitmap): AiResult<ProcedureLines>
+    /**
+     * Request 2 of receipt extraction, on this phone only. With [part], [receipt] is one strip
+     * of the receipt (see extract/Bands), which may hold no procedures at all.
+     */
+    suspend fun extractProcedures(receipt: Bitmap, part: Boolean = false): AiResult<ProcedureLines>
 
     /**
      * The cloud fallback: the whole receipt in one request, so the photo is sent once.

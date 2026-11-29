@@ -132,8 +132,8 @@ class FirebaseClaimAi(private val context: Context) : ClaimAi {
     override suspend fun extractHeader(receipt: Bitmap): AiResult<ReceiptHeader> =
         generate(ReceiptHeader.firebaseAISchema(), receipt, ExtractionPrompts.HEADER)
 
-    override suspend fun extractProcedures(receipt: Bitmap): AiResult<ProcedureLines> =
-        generate(ProcedureLines.firebaseAISchema(), receipt, ExtractionPrompts.PROCEDURES)
+    override suspend fun extractProcedures(receipt: Bitmap, part: Boolean): AiResult<ProcedureLines> =
+        generate(ProcedureLines.firebaseAISchema(), receipt, if (part) ExtractionPrompts.PROCEDURES_PART else ExtractionPrompts.PROCEDURES)
 
     override suspend fun extractReceiptInCloud(receipt: Bitmap): AiResult<FullReceipt> =
         // No retries: a retry would send the photo again, and the user agreed to once.

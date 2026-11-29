@@ -110,6 +110,7 @@
     <string name="reading_on_device">Reading on this phone</string>
     <string name="reading_step_header">Step 1 of 2: date, dentist and total</string>
     <string name="reading_step_lines">Step 2 of 2: procedures and fees</string>
+    <string name="reading_step_lines_part">Step 2 of 2: procedures and fees, part %1$d of %2$d</string>
     <string name="reading_caption">The photo does not leave this phone. If the receipt is sideways, rotate it and the app reads it again.</string>
     <string name="reading_rotate">Rotate photo</string>
     <string name="enter_by_hand">Enter values by hand</string>
@@ -166,6 +167,8 @@
     <string name="review_turn_title">Turn the photo until the text is upright. Pinch or double-tap to zoom in on the receipt: only what you see is read. The new reading replaces these values.</string>
     <string name="review_turn_left">Turn left</string>
     <string name="review_turn_right">Turn right</string>
+    <string name="review_turn_parts">Read in parts</string>
+    <string name="review_turn_parts_caption">Cleans up the photo and reads a few rows at a time. Slower; for long or faint receipts.</string>
     <string name="review_turn_read">Read again</string>
     <string name="review_turn_read_part">Read this part</string>
     <string name="review_generate">Generate PDF</string>

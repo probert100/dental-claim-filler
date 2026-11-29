@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -102,6 +103,27 @@ class ClaimTest {
         photos.deleteOrphans(keep = setOf("keep"), olderThanMillis = Long.MAX_VALUE)
         assertTrue(photos.exists("keep"))
         assertFalse(photos.exists("orphan"))
+    }
+
+    @Test fun theLargerCopyIsSealedAndGoesWithThePhoto() {
+        val photos = ReceiptPhotos(temp.root.resolve("receipts"), box)
+        assertNull(photos.readFull("c1"))
+        photos.save("c1", byteArrayOf(1))
+        photos.saveFull("c1", byteArrayOf(0x41, 0x76, 0x65, 0x72, 0x79))
+        val raw = temp.root.resolve("receipts/c1.full.jpg.sealed").readBytes()
+        assertFalse(raw.toString(Charsets.ISO_8859_1).contains("Avery"))
+        assertArrayEquals(byteArrayOf(0x41, 0x76, 0x65, 0x72, 0x79), photos.readFull("c1"))
+        assertArrayEquals(byteArrayOf(1), photos.read("c1"))
+
+        // Kept with its claim, removed as an orphan, and deleted with the photo.
+        photos.save("orphan", byteArrayOf(2))
+        photos.saveFull("orphan", byteArrayOf(3))
+        photos.deleteOrphans(keep = setOf("c1"), olderThanMillis = Long.MAX_VALUE)
+        assertNotNull(photos.readFull("c1"))
+        assertNull(photos.readFull("orphan"))
+        photos.delete("c1")
+        assertNull(photos.readFull("c1"))
+        assertEquals(0, temp.root.resolve("receipts").listFiles()!!.size)
     }
 
     @Test fun displayText() {

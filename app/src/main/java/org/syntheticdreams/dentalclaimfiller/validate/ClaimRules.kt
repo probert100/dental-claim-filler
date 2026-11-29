@@ -17,7 +17,7 @@ enum class Where { Profile, Form, Patient, Relationship, Date, Npi, Lines, Line,
 sealed interface Fix {
     data class ChoosePatient(val patientId: String) : Fix
     data object OpenProfile : Fix
-    /** Turn the receipt photo a quarter and read it again. */
+    /** Turn the receipt photo, zoom in or read it in parts, and read it again. */
     data object ReadAgain : Fix
 }
 
@@ -73,8 +73,8 @@ object ClaimRules {
                     Level.Warning,
                     Where.Read,
                     "These procedure codes look made up rather than read from the receipt. Check each " +
-                        "one against the photo. If the photo is sideways, turn it and read it again. " +
-                        "A close-up scan from your camera's document mode reads best.",
+                        "one against the photo. Turn the photo if it is sideways and read it again " +
+                        "in parts. A close-up scan from your camera's document mode reads best.",
                     fix = Fix.ReadAgain,
                 ),
             )

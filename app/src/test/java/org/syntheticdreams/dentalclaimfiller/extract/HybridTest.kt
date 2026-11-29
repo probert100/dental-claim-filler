@@ -45,7 +45,7 @@ private class FakeAi(
         calls += "header"
         return AiResult.Failure(onDevice ?: AiFailure(AiFailure.Kind.Unknown))
     }
-    override suspend fun extractProcedures(receipt: Bitmap): AiResult<ProcedureLines> {
+    override suspend fun extractProcedures(receipt: Bitmap, part: Boolean): AiResult<ProcedureLines> {
         calls += "procedures"
         return AiResult.Failure(onDevice ?: AiFailure(AiFailure.Kind.Unknown))
     }

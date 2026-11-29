@@ -20,6 +20,17 @@ object ExtractionPrompts {
             "each row give the procedure code (D and four digits), the description as printed " +
             "and the fee."
 
+    /** One strip of a receipt read in parts. A strip may show only the letterhead or the totals. */
+    const val PROCEDURES_PART =
+        "This picture is one strip cut from a receipt from a dental office. A strip may show " +
+            "part of the list of procedures, or only the office's details or the totals. Many " +
+            "such receipts print every procedure, and the dentist ticks or slashes the box " +
+            "next to the ones done and writes the fee on that row. Return only the rows in " +
+            "this strip that are ticked, slashed, circled or have a fee on them. Do not return " +
+            "unmarked printed rows, totals or payments. If the strip has no such rows, return " +
+            "an empty list. For each row give the procedure code (D and four digits), the " +
+            "description as printed and the fee."
+
     /** The cloud fallback: one request with both parts, so the photo is sent once. */
     const val FULL = HEADER + " Then list the procedures. " + PROCEDURES
 

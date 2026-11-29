@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -184,15 +187,13 @@ private fun ReviewContent(
     // replaces this draft's values.
     var turning by rememberSaveable { mutableStateOf(false) }
     var rereading by remember { mutableStateOf(false) }
-    fun readAgain(quarterTurns: Int, crop: CropRect?) {
+    fun readAgain(quarterTurns: Int, crop: CropRect?, inParts: Boolean) {
         if (rereading) return
         rereading = true
         turning = false
         scope.launch {
-            withContext(Dispatchers.IO) {
-                app.receiptPhotos.read(draft.id)?.let { app.receiptPhotos.save(draft.id, ImagePrep.rotateJpeg(it, quarterTurns, crop)) }
-            }
-            app.receiptReader.start(draft.id, again = true)
+            ImagePrep.turnAndCrop(app.receiptPhotos, draft.id, quarterTurns, crop)
+            app.receiptReader.start(draft.id, again = true, inParts = inParts)
             onReadAgain(draft.id)
         }
     }
@@ -316,7 +317,11 @@ private fun ReviewContent(
         )
     }
     if (viewing) photo?.let { PhotoViewer(it, onClose = { viewing = false }) }
-    if (turning) photo?.let { TurnDialog(it, onRead = ::readAgain, onClose = { turning = false }) }
+    if (turning) {
+        // A reading that looks made up is the case reading in parts is for, so it starts switched on.
+        val looksMisread = issues.any { it.where == Where.Read }
+        photo?.let { TurnDialog(it, suggestParts = looksMisread, onRead = ::readAgain, onClose = { turning = false }) }
+    }
     if (confirmDelete) {
         ConfirmRemoveDialog(
             title = stringResource(R.string.review_delete_title),
@@ -617,8 +622,14 @@ private fun LineDialog(line: ClaimLine, isNew: Boolean, onSave: (ClaimLine) -> U
 }
 
 @Composable
-private fun TurnDialog(photo: Bitmap, onRead: (quarterTurns: Int, crop: CropRect?) -> Unit, onClose: () -> Unit) {
+private fun TurnDialog(
+    photo: Bitmap,
+    suggestParts: Boolean,
+    onRead: (quarterTurns: Int, crop: CropRect?, inParts: Boolean) -> Unit,
+    onClose: () -> Unit,
+) {
     var turns by rememberSaveable { mutableIntStateOf(0) }
+    var inParts by rememberSaveable { mutableStateOf(suggestParts) }
     var shown by remember { mutableStateOf(photo) }
     // Turning starts from the whole photo again.
     val zoom = rememberZoomState(turns)
@@ -647,9 +658,27 @@ private fun TurnDialog(photo: Bitmap, onRead: (quarterTurns: Int, crop: CropRect
                 SecondaryButton(stringResource(R.string.review_turn_left), onClick = { turns -= 1 }, modifier = Modifier.weight(1f))
                 SecondaryButton(stringResource(R.string.review_turn_right), onClick = { turns += 1 }, modifier = Modifier.weight(1f))
             }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .toggleable(value = inParts, role = Role.Switch, onValueChange = { inParts = it }),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.review_turn_parts), fontFamily = BodyFont, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                    Text(stringResource(R.string.review_turn_parts_caption), style = MaterialTheme.typography.bodySmall, color = DcColors.OnDark)
+                }
+                Switch(
+                    checked = inParts,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(checkedTrackColor = DcColors.Primary, checkedThumbColor = Color.White),
+                )
+            }
             PrimaryButton(
                 stringResource(if (zoom.zoomed) R.string.review_turn_read_part else R.string.review_turn_read),
-                onClick = { onRead(turns, zoom.visibleRect(shown.width, shown.height)) },
+                onClick = { onRead(turns, zoom.visibleRect(shown.width, shown.height), inParts) },
             )
             QuietButton(stringResource(R.string.cancel), onClick = onClose, modifier = Modifier.fillMaxWidth())
         }

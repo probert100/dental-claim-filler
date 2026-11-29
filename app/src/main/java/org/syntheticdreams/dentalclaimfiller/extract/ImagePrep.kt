@@ -12,16 +12,20 @@ import android.media.ExifInterface
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.syntheticdreams.dentalclaimfiller.data.ReceiptPhotos
 
 /**
  * Turns a receipt photo into the Bitmap sent to the model: upright per the camera's EXIF
  * tag plus any quarter turns the user adds, then scaled so the long edge is about 1,600 px
- * (HANDOFF section 6). Cropping to the paper is not done yet.
+ * (HANDOFF section 6). A larger copy ([FULL_LONG_EDGE_PX]) is kept beside it, so zooming in
+ * and reading in parts cut from real pixels.
  */
 object ImagePrep {
     const val LONG_EDGE_PX = 1_600
+    /** The larger copy: twice the detail each way, about 30 MB when decoded. */
+    const val FULL_LONG_EDGE_PX = 3_200
 
-    suspend fun load(context: Context, uri: Uri, extraQuarterTurns: Int = 0): Bitmap = withContext(Dispatchers.IO) {
+    suspend fun load(context: Context, uri: Uri, extraQuarterTurns: Int = 0, longEdge: Int = LONG_EDGE_PX): Bitmap = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val exifDegrees = resolver.openInputStream(uri)?.use { input ->
             ImageMath.exifRotationDegrees(
@@ -34,14 +38,14 @@ object ImagePrep {
         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Not an image" }
 
         val options = BitmapFactory.Options().apply {
-            inSampleSize = ImageMath.sampleSizeFor(bounds.outWidth, bounds.outHeight, LONG_EDGE_PX)
+            inSampleSize = ImageMath.sampleSizeFor(bounds.outWidth, bounds.outHeight, longEdge)
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
             ?: error("Could not decode image")
 
         val degrees = (exifDegrees + 90 * extraQuarterTurns).mod(360)
-        val (width, height) = ImageMath.scaledSize(decoded.width, decoded.height, LONG_EDGE_PX)
+        val (width, height) = ImageMath.scaledSize(decoded.width, decoded.height, longEdge)
         val matrix = Matrix().apply {
             postScale(width.toFloat() / decoded.width, height.toFloat() / decoded.height)
             postRotate(degrees.toFloat())
@@ -74,6 +78,93 @@ object ImagePrep {
         toJpeg(kept).also { kept.recycle() }
     }
 
+    /** [bitmap] scaled down so its long edge is at most [maxLongEdge], or [bitmap] itself. Does not recycle it. */
+    fun scaled(bitmap: Bitmap, maxLongEdge: Int = LONG_EDGE_PX): Bitmap {
+        val (width, height) = ImageMath.scaledSize(bitmap.width, bitmap.height, maxLongEdge)
+        if (width == bitmap.width && height == bitmap.height) return bitmap
+        return Bitmap.createScaledBitmap(bitmap, width, height, true)
+    }
+
+    /**
+     * Turns and crops a saved receipt photo and its larger copy together. [crop] is in the
+     * turned small photo's pixels. The crop is cut from the larger copy, so a zoomed-in part
+     * keeps all the detail the camera gave.
+     */
+    suspend fun turnAndCrop(photos: ReceiptPhotos, id: String, quarterTurns: Int, crop: CropRect?) = withContext(Dispatchers.IO) {
+        val small = photos.read(id) ?: return@withContext
+        if (quarterTurns.mod(4) == 0 && crop == null) return@withContext
+        val full = photos.readFull(id)
+        val recut = if (full == null) null else try {
+            recut(full, small, quarterTurns, crop)
+        } catch (e: OutOfMemoryError) {
+            null
+        } catch (e: IllegalStateException) {
+            null
+        }
+        if (recut == null) {
+            // No larger copy, or it could not be handled: drop it rather than let the two differ.
+            photos.deleteFull(id)
+            photos.save(id, rotateJpeg(small, quarterTurns, crop))
+        } else {
+            val (newSmall, newFull) = recut
+            photos.save(id, newSmall)
+            if (newFull == null) photos.deleteFull(id) else photos.saveFull(id, newFull)
+        }
+    }
+
+    /** The new small JPEG and the new larger one (null when the result is small enough to be both). */
+    private fun recut(fullJpeg: ByteArray, smallJpeg: ByteArray, quarterTurns: Int, crop: CropRect?): Pair<ByteArray, ByteArray?> {
+        val smallBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(smallJpeg, 0, smallJpeg.size, smallBounds)
+        val sideways = quarterTurns.mod(2) == 1
+        val smallTurnedWidth = if (sideways) smallBounds.outHeight else smallBounds.outWidth
+        check(smallTurnedWidth > 0) { "Could not decode image" }
+
+        val decoded = BitmapFactory.decodeByteArray(fullJpeg, 0, fullJpeg.size) ?: error("Could not decode image")
+        val turned = turn(decoded, quarterTurns)
+        if (turned !== decoded) decoded.recycle()
+        val factor = turned.width.toFloat() / smallTurnedWidth
+        val area = crop?.scaledBy(factor)?.clampedTo(turned.width, turned.height)?.takeIf { it.width > 0 && it.height > 0 }
+        val kept = if (area == null) turned else Bitmap.createBitmap(turned, area.left, area.top, area.width, area.height)
+        if (kept !== turned) turned.recycle()
+        val small = scaled(kept)
+        val result = toJpeg(small) to (if (small === kept) null else toJpeg(kept))
+        if (small !== kept) small.recycle()
+        kept.recycle()
+        return result
+    }
+
+    /** A cleaned-up copy of [bitmap] (see [InkCleanup]) and the ink count of each of its rows. Does not recycle it. */
+    fun cleaned(bitmap: Bitmap): CleanPage {
+        val width = bitmap.width
+        val height = bitmap.height
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        val gray = InkCleanup.clean(pixels, width, height)
+        for (i in pixels.indices) {
+            val v = gray[i]
+            pixels[i] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        return CleanPage(Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888), InkCleanup.rowInk(gray, width, height))
+    }
+
+    /**
+     * One strip of a receipt, cleaned up and ready to send. [band] is in rows of a page
+     * [pageHeight] rows tall; [source] is the same picture at any size, the larger the better.
+     * Does not recycle [source].
+     */
+    fun bandOf(source: Bitmap, band: Band, pageHeight: Int): Bitmap {
+        val factor = source.height.toFloat() / pageHeight
+        val top = (band.top * factor).toInt().coerceIn(0, source.height - 1)
+        val bottom = Math.ceil((band.bottom * factor).toDouble()).toInt().coerceIn(top + 1, source.height)
+        val strip = Bitmap.createBitmap(source, 0, top, source.width, bottom - top)
+        val sized = scaled(strip)
+        if (sized !== strip && strip !== source) strip.recycle()
+        val clean = cleaned(sized).bitmap
+        if (sized !== source) sized.recycle()
+        return clean
+    }
+
     /** A turned copy of [bitmap] (or [bitmap] itself for a whole turn). Does not recycle it. */
     fun turn(bitmap: Bitmap, quarterTurns: Int): Bitmap {
         val degrees = 90 * quarterTurns.mod(4)
@@ -84,14 +175,24 @@ object ImagePrep {
     private const val JPEG_QUALITY = 90
 }
 
-/** Size math for [ImagePrep], kept free of Android types so it is unit tested. */
+/** A cleaned-up photo and how much ink each of its rows holds. */
+class CleanPage(val bitmap: Bitmap, val rowInk: IntArray)
+
 /** A rectangle in image pixels; right and bottom are exclusive. */
 data class CropRect(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width get() = right - left
     val height get() = bottom - top
+    /** The same area in a copy of the image that is [factor] times as large. */
+    fun scaledBy(factor: Float) = CropRect(
+        Math.floor((left * factor).toDouble()).toInt(),
+        Math.floor((top * factor).toDouble()).toInt(),
+        Math.ceil((right * factor).toDouble()).toInt(),
+        Math.ceil((bottom * factor).toDouble()).toInt(),
+    )
     fun clampedTo(w: Int, h: Int) = CropRect(left.coerceIn(0, w), top.coerceIn(0, h), right.coerceIn(0, w), bottom.coerceIn(0, h))
 }
 
+/** Size math for [ImagePrep], kept free of Android types so it is unit tested. */
 object ImageMath {
     /**
      * The part of an image the user sees after zooming. The image is fitted (ContentScale.Fit)

@@ -99,9 +99,7 @@ fun ReadingScreen(
         busy = true
         scope.launch {
             reader.cancel()
-            withContext(Dispatchers.IO) {
-                app.receiptPhotos.read(id)?.let { app.receiptPhotos.save(id, ImagePrep.rotateJpeg(it)) }
-            }
+            ImagePrep.turnAndCrop(app.receiptPhotos, id, quarterTurns = 1, crop = null)
             photoVersion++
             busy = false
             reader.start(id, again = true)
@@ -143,11 +141,11 @@ fun ReadingScreen(
         val reading = (current as? ReadState.Reading)?.takeIf { it.id == id }
         when {
             failed == null && reading?.cloud == true -> {
-                ReadingProgress(step = 1, cloud = true)
+                ReadingProgress(step = 1, cloud = true, part = 0, parts = 0)
                 Text(stringResource(R.string.reading_caption_cloud), style = MaterialTheme.typography.bodySmall, color = DcColors.Muted)
             }
             failed == null -> {
-                ReadingProgress(reading?.step ?: 1, cloud = false)
+                ReadingProgress(reading?.step ?: 1, cloud = false, part = reading?.part ?: 0, parts = reading?.parts ?: 0)
                 Text(
                     stringResource(R.string.reading_caption),
                     style = MaterialTheme.typography.bodySmall,
@@ -193,7 +191,7 @@ private fun CloudOfferButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun ReadingProgress(step: Int, cloud: Boolean) {
+private fun ReadingProgress(step: Int, cloud: Boolean, part: Int, parts: Int) {
     val color = if (cloud) DcColors.Cloud else DcColors.Primary
     Row(
         modifier = Modifier
@@ -212,13 +210,12 @@ private fun ReadingProgress(step: Int, cloud: Boolean) {
                 color = color,
             )
             Text(
-                stringResource(
-                    when {
-                        cloud -> R.string.reading_step_cloud
-                        step == 1 -> R.string.reading_step_header
-                        else -> R.string.reading_step_lines
-                    },
-                ),
+                when {
+                    cloud -> stringResource(R.string.reading_step_cloud)
+                    step == 1 -> stringResource(R.string.reading_step_header)
+                    parts > 1 -> stringResource(R.string.reading_step_lines_part, part, parts)
+                    else -> stringResource(R.string.reading_step_lines)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = DcColors.Ink,
             )

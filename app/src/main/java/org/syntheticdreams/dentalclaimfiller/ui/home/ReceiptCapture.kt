@@ -31,7 +31,7 @@ class ReceiptCapture(
 
 /**
  * Camera and gallery for a new receipt. The photo is made upright and small (ImagePrep),
- * sealed under a new claim id, and the camera's own file is deleted straight away. Then
+ * sealed under a new claim id with a larger copy beside it, and the camera's own file is deleted straight away. Then
  * [onSaved] gets the id. No camera permission is needed: the system camera app takes the
  * photo and writes it to a file this app shares with it for that one capture.
  */
@@ -50,10 +50,16 @@ fun rememberReceiptCapture(app: DentalClaimApp, onSaved: (String) -> Unit): Rece
         scope.launch {
             val id = try {
                 withContext(Dispatchers.IO) {
-                    val bitmap = ImagePrep.load(context, uri)
+                    val full = ImagePrep.load(context, uri, longEdge = ImagePrep.FULL_LONG_EDGE_PX)
+                    val small = ImagePrep.scaled(full)
                     val id = newId()
-                    app.receiptPhotos.save(id, ImagePrep.toJpeg(bitmap))
-                    bitmap.recycle()
+                    app.receiptPhotos.save(id, ImagePrep.toJpeg(small))
+                    // The larger copy is for zooming in and reading in parts; a small photo is its own.
+                    if (small !== full) {
+                        app.receiptPhotos.saveFull(id, ImagePrep.toJpeg(full))
+                        small.recycle()
+                    }
+                    full.recycle()
                     id
                 }
             } catch (e: Exception) {

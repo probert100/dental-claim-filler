@@ -60,6 +60,12 @@ Details:
   through `@Generable` data classes and the `firebase-ai-ksp-processor`
   (`extract/ReceiptSchema.kt`). On-device answers should stay under 256 tokens, so the
   receipt is read in two requests on the same image: the header, then the procedure lines.
+- **Hard receipts are read in parts.** From the review screen, "Read in parts" cleans the
+  photo with plain image maths (`extract/InkCleanup.kt`: darkest colour channel, lighting
+  flattened, contrast stretched, so a pink carbon copy becomes dark ink on white), cuts it
+  into up to six strips at the blank gaps between text lines (`extract/Bands.kt`) and reads
+  the procedures one strip per request. Still `ONLY_ON_DEVICE`, and no other model or OCR
+  library is involved.
 - **The cloud reads it in one request** (`FullReceipt`), so the photo is sent exactly once,
   with no retries.
 - **The UI says which path answered**, from `response.inferenceSource`: "Read on this phone"
@@ -118,8 +124,8 @@ app/src/main/java/org/syntheticdreams/dentalclaimfiller/
 How a receipt becomes a claim:
 
 ```
-photo ─► ImagePrep (upright, 1,600 px) ─► sealed photo
-      ─► ReceiptReader ─► ClaimAi (on device: header + lines)
+photo ─► ImagePrep (upright, 1,600 px, plus a 3,200 px copy) ─► sealed photo
+      ─► ReceiptReader ─► ClaimAi (on device: header + lines; or cleaned up and strip by strip)
                     └─► no model? ─► consent ─► ClaimAi (cloud, one request)
       ─► ReceiptParser (codes ^D\d{4}$, money, dates) ─► ReceiptToClaim (match patient, dentist)
       ─► Review (ClaimRules, Explainer) ─► ClaimFinisher ─► ClaimFormValues ─► PdfForms ─► sealed PDF
@@ -183,6 +189,10 @@ claims by hand, check them and fill the form. To turn the AI features on:
   warns about dates over a year old. "Turn the photo and read again" opens a preview to turn
   the photo either way and pinch to zoom in on the receipt; only the part in view is read.
   On that receipt, zooming in still did not give Nano readable codes.
+- Added on Nov 29: the photo is also kept at 3,200 px (sealed, deleted with the photo), so
+  zooms and strips are cut from real pixels, and "Read in parts" (above). The image clean-up
+  and the strip cutting are unit tested, and capture, turning and zooming were checked on
+  the emulator. Reading in parts has not yet been measured on a phone with Gemini Nano.
 - Tested on an Android 17 emulator, which has no on-device model: the cloud fallback with
   consent, cloud explanations, cloud form matching, offline handling, review, PDF filling,
   sharing and printing.

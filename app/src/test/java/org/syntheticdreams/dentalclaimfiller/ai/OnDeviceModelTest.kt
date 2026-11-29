@@ -30,7 +30,7 @@ private class StatusAi(@Volatile var status: OnDeviceStatus, private val downloa
     }
     private fun <T> unused(): AiResult<T> = AiResult.Failure(AiFailure(AiFailure.Kind.Unknown))
     override suspend fun extractHeader(receipt: Bitmap): AiResult<ReceiptHeader> = unused()
-    override suspend fun extractProcedures(receipt: Bitmap): AiResult<ProcedureLines> = unused()
+    override suspend fun extractProcedures(receipt: Bitmap, part: Boolean): AiResult<ProcedureLines> = unused()
     override suspend fun extractReceiptInCloud(receipt: Bitmap): AiResult<FullReceipt> = unused()
     override suspend fun explainProcedure(code: String, description: String, cloudOnly: Boolean): AiResult<String> = unused()
     override suspend fun readInsuranceCard(photo: Bitmap, inCloud: Boolean): AiResult<InsuranceCard> = unused()

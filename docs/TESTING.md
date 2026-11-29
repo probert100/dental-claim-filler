@@ -46,7 +46,8 @@ The release page has a fictional sample receipt, `sample-receipt.png`: Maple Str
 patient Sam Avery, 11/24/2026, three procedures, $255.00. Print it or show it on another
 screen. Other itemized dental receipts work too. Long, crowded tick-box forms are hard for
 the on-device model: scan them close up with your camera's document mode, if it has one,
-and pick the scan from the gallery (Home shows this tip).
+and pick the scan from the gallery (Home shows this tip). Or read them in parts from the
+review screen (section 4).
 
 On Home, tap **Photograph a receipt** (or **Choose from gallery** if you saved the image to
 the phone).
@@ -64,6 +65,10 @@ No receipt at hand? Pick any photo and choose **Enter values by hand**.
 
 - The receipt strip says "Read on this phone" or "Read in the cloud".
 - Each procedure has a short explanation, labelled "On this phone" or "Cloud".
+- **Turn the photo and read again** opens the photo: turn it either way, pinch or double-tap
+  to zoom in (only the part in view is read), and switch on **Read in parts** for a long or
+  faint receipt. The photo is then cleaned up and read a few rows at a time; the reading
+  screen shows "part 2 of 3". This takes a few seconds per part.
 - The dentist's NPI (box 54) is not read from receipts, so it starts empty and red. The
   sample prints it: type `1234567893`. Try an 11-digit number first: the field says "11
   digits entered. An NPI has exactly 10." and **Generate PDF** stays disabled until you fix

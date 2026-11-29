@@ -24,8 +24,11 @@ import org.syntheticdreams.dentalclaimfiller.data.ReceiptPhotos
 
 sealed interface ReadState {
     data object Idle : ReadState
-    /** [step] is 1 while reading the header, 2 while reading the procedure lines. [cloud] after consent. */
-    data class Reading(val id: String, val step: Int, val cloud: Boolean = false) : ReadState
+    /**
+     * [step] is 1 while reading the header, 2 while reading the procedure lines. [cloud] after
+     * consent. When the receipt is read in parts, step 2 is on strip [part] of [parts].
+     */
+    data class Reading(val id: String, val step: Int, val cloud: Boolean = false, val part: Int = 0, val parts: Int = 0) : ReadState
     /** This phone cannot read it; the cloud may, but only after the consent screen for this receipt. */
     data class NeedsConsent(val id: String) : ReadState
     /** Nothing could be read; the screen offers to try again or type the values. */
@@ -62,13 +65,24 @@ class ReceiptReader(
     private val _state = MutableStateFlow<ReadState>(ReadState.Idle)
     val state: StateFlow<ReadState> = _state.asStateFlow()
     private var job: Job? = null
+    /** The claim whose photo is being read in parts, so a retry or a rotation keeps doing that. */
+    private var inPartsId: String? = null
 
-    /** Starts reading claim [id]'s photo on this phone, unless that already ran or is running (pass [again] to retry). */
-    fun start(id: String, again: Boolean = false) {
+    /**
+     * Starts reading claim [id]'s photo on this phone, unless that already ran or is running
+     * (pass [again] to retry). [inParts] cleans the photo up and reads it strip by strip:
+     * slower, for long or faint receipts. Null keeps what the last read of this claim did.
+     */
+    fun start(id: String, again: Boolean = false, inParts: Boolean? = null) {
         val current = _state.value
         if (current.claimId == id && !(again && current !is ReadState.Reading)) return
+        when (inParts) {
+            true -> inPartsId = id
+            false -> if (inPartsId == id) inPartsId = null
+            null -> Unit
+        }
         job?.cancel()
-        job = scope.launch { readOnDevice(id) }
+        job = scope.launch { readOnDevice(id, inParts = inPartsId == id) }
     }
 
     /** Sends the photo to the cloud once. Only the consent screen calls this, after the user chose it. */
@@ -90,13 +104,14 @@ class ReceiptReader(
         saveDraft(id, ReceiptDraft.EMPTY, ReadBy.Hand, partial = false)
     }
 
-    private suspend fun readOnDevice(id: String) {
+    private suspend fun readOnDevice(id: String, inParts: Boolean) {
         _state.value = ReadState.Reading(id, 1)
         if (simulateNoModel() || modelStatus() == OnDeviceStatus.Unavailable) {
             _state.value = ReadState.NeedsConsent(id)
             return
         }
         val bitmap = loadPhoto(id) ?: return
+        if (inParts) return readInParts(id, bitmap)
         val header = ai.extractHeader(bitmap)
         if (header is AiResult.Failure && header.failure.kind in STOPS) {
             recycle(bitmap)
@@ -119,6 +134,79 @@ class ReceiptReader(
             partial = header is AiResult.Failure || procedures is AiResult.Failure,
         )
         _state.value = ReadState.Done(id)
+    }
+
+    /**
+     * The same two steps on a cleaned-up photo ([InkCleanup]), with the procedures read strip
+     * by strip ([Bands]). Strips are cut from the larger copy of the photo when there is one.
+     * Still on this phone only.
+     */
+    private suspend fun readInParts(id: String, photo: Bitmap) {
+        val page = withContext(Dispatchers.Default) { ImagePrep.cleaned(photo) }
+        val header = ai.extractHeader(page.bitmap)
+        recycle(page.bitmap)
+        if (header is AiResult.Failure && header.failure.kind in STOPS) {
+            recycle(photo)
+            _state.value = stopped(id, header.failure)
+            return
+        }
+
+        val bands = Bands.split(page.rowInk, photo.width, Bands.count(photo.width, photo.height))
+        val source = loadLargerCopy(id, photo) ?: photo
+        val read = mutableListOf<Pair<Band, List<ProcedureLine>>>()
+        var answeredBy = (header as? AiResult.Success)?.answeredBy
+        var failed: AiFailure? = null
+        try {
+            for ((index, band) in bands.withIndex()) {
+                _state.value = ReadState.Reading(id, 2, part = index + 1, parts = bands.size)
+                val strip = withContext(Dispatchers.Default) { ImagePrep.bandOf(source, band, photo.height) }
+                val result = ai.extractProcedures(strip, part = bands.size > 1)
+                recycle(strip)
+                when (result) {
+                    is AiResult.Success -> {
+                        answeredBy = answeredBy ?: result.answeredBy
+                        read += band to result.value.procedures
+                    }
+                    is AiResult.Failure -> {
+                        if (result.failure.kind in STOPS) {
+                            _state.value = stopped(id, result.failure)
+                            return
+                        }
+                        failed = result.failure
+                        read += band to emptyList()
+                    }
+                }
+            }
+        } finally {
+            recycle(source)
+            recycle(photo)
+        }
+
+        val lastFailure = failed
+        if (header is AiResult.Failure && lastFailure != null && read.all { it.second.isEmpty() }) {
+            _state.value = stopped(id, lastFailure)
+            return
+        }
+        val draft = ReceiptParser.parse((header as? AiResult.Success)?.value, ProcedureLines(Bands.merge(read)))
+        saveDraft(
+            id = id,
+            draft = draft,
+            readBy = if (answeredBy == AnsweredBy.Cloud) ReadBy.Cloud else ReadBy.OnDevice,
+            partial = header is AiResult.Failure || lastFailure != null,
+        )
+        _state.value = ReadState.Done(id)
+    }
+
+    /** The larger copy of [photo], or null when there is none or it shows a different shape. */
+    private suspend fun loadLargerCopy(id: String, photo: Bitmap): Bitmap? = withContext(Dispatchers.IO) {
+        val larger = try {
+            photos.readFull(id)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        } catch (e: OutOfMemoryError) {
+            null
+        } ?: return@withContext null
+        val sameShape = larger.height > photo.height &&
+            Math.abs(larger.width.toFloat() / larger.height - photo.width.toFloat() / photo.height) < 0.02f
+        if (sameShape) larger else null.also { larger.recycle() }
     }
 
     private suspend fun readInCloud(id: String) {
