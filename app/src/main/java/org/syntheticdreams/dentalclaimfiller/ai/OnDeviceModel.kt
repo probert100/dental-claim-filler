@@ -28,12 +28,21 @@ class OnDeviceModel(private val ai: ClaimAi, private val scope: CoroutineScope) 
         scope.launch {
             val status = runCatching { ai.onDeviceStatus() }.getOrDefault(OnDeviceStatus.Unavailable)
             _state.value = _state.value.copy(status = status)
-            if (status == OnDeviceStatus.Downloadable || status == OnDeviceStatus.Downloading) startDownload()
+            when (status) {
+                OnDeviceStatus.Downloading -> startDownload(restart = false)
+                // AICore is not downloading, so an earlier request has stalled (seen on a
+                // Galaxy S25: no progress for hours until the app asked again). Ask again.
+                OnDeviceStatus.Downloadable -> startDownload(restart = true)
+                else -> download?.cancel()
+            }
         }
     }
 
-    private fun startDownload() {
-        if (download?.isActive == true) return
+    private fun startDownload(restart: Boolean) {
+        if (download?.isActive == true) {
+            if (!restart) return
+            download?.cancel()
+        }
         download = scope.launch {
             _state.value = _state.value.copy(status = OnDeviceStatus.Downloading, downloadFailure = null)
             ai.downloadOnDeviceModel().collect { step ->
@@ -46,6 +55,12 @@ class OnDeviceModel(private val ai: ClaimAi, private val scope: CoroutineScope) 
                         downloadFailure = step.failure,
                     )
                 }
+            }
+            // The flow ended without a final event: ask AICore instead of guessing.
+            if (_state.value.status == OnDeviceStatus.Downloading) {
+                _state.value = _state.value.copy(
+                    status = runCatching { ai.onDeviceStatus() }.getOrDefault(OnDeviceStatus.Unavailable),
+                )
             }
         }
     }

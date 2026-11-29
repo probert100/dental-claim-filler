@@ -160,9 +160,14 @@ claims by hand, check them and fill the form. To turn the AI features on:
 
 ## Status and limits
 
+- Tested on a Samsung Galaxy S25 Ultra (Android 17) with Gemini Nano: the sample receipt
+  is read on the phone in about 9 seconds, and procedure explanations come from the phone.
 - Tested on an Android 17 emulator, which has no on-device model: the cloud fallback with
   consent, cloud explanations, cloud form matching, offline handling, review, PDF filling,
-  sharing and printing. The on-device paths need a phone with Gemini Nano.
+  sharing and printing.
+- The on-device model download is run by AICore. On the S25 a first download request
+  stalled with no progress; the app now asks again whenever it comes to the front and AICore
+  reports the model as not yet downloading.
 - The form mapping is for the 2019 ADA claim form. Other versions or insurer copies with
   different field names can be matched in the cloud.
 - Procedure codes are checked by format only (`D` and four digits). The app has no list of

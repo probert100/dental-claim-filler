@@ -107,7 +107,9 @@ fun AppNavigation(app: DentalClaimApp) {
                     readingStatus = when {
                         settings.simulateNoOnDeviceModel -> ReadingStatus.Cloud
                         model.status == OnDeviceStatus.Unavailable -> ReadingStatus.Cloud
-                        model.status == OnDeviceStatus.Downloading -> ReadingStatus.Downloading
+                        // Downloadable means the model is not on the phone yet either.
+                        model.status == OnDeviceStatus.Downloading ||
+                            model.status == OnDeviceStatus.Downloadable -> ReadingStatus.Downloading
                         else -> ReadingStatus.OnDevice
                     },
                     onOpenProfile = { push(Route.Profile) },
