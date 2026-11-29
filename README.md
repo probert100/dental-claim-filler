@@ -63,9 +63,11 @@ Details:
 - **Hard receipts are read in parts.** From the review screen, "Read in parts" cleans the
   photo with plain image maths (`extract/InkCleanup.kt`: darkest colour channel, lighting
   flattened, contrast stretched, so a pink carbon copy becomes dark ink on white), cuts it
-  into up to six strips at the blank gaps between text lines (`extract/Bands.kt`) and reads
-  the procedures one strip per request. Still `ONLY_ON_DEVICE`, and no other model or OCR
-  library is involved.
+  into up to six strips at the blank gaps between text lines (`extract/Bands.kt`), each
+  holding about the same amount of text, and reads the procedures one strip per request.
+  Still `ONLY_ON_DEVICE`, and no other model or OCR library is involved. AICore's own input
+  check refuses some cut-out strips before the model runs (`REQUEST_PROCESSING_ERROR`), so
+  a refused strip is tried once more as photographed, without the clean-up.
 - **The cloud reads it in one request** (`FullReceipt`), so the photo is sent exactly once,
   with no retries.
 - **The UI says which path answered**, from `response.inferenceSource`: "Read on this phone"
@@ -190,9 +192,13 @@ claims by hand, check them and fill the form. To turn the AI features on:
   the photo either way and pinch to zoom in on the receipt; only the part in view is read.
   On that receipt, zooming in still did not give Nano readable codes.
 - Added on Nov 29: the photo is also kept at 3,200 px (sealed, deleted with the photo), so
-  zooms and strips are cut from real pixels, and "Read in parts" (above). The image clean-up
-  and the strip cutting are unit tested, and capture, turning and zooming were checked on
-  the emulator. Reading in parts has not yet been measured on a phone with Gemini Nano.
+  zooms and strips are cut from real pixels, and "Read in parts" (above). Measured on the
+  S25: the sample receipt read in parts takes about 13 seconds (three strips) against 9
+  seconds for the normal read, with the same three correct lines. On the dense tick-box
+  receipt, two strips took about 23 seconds. Nano then read some printed rows correctly,
+  which the normal read never did, but it still could not tell which boxes were ticked and
+  added rows that were not marked; the review screen flagged the result. For a receipt
+  like that, type the lines in or use the cloud reading.
 - Tested on an Android 17 emulator, which has no on-device model: the cloud fallback with
   consent, cloud explanations, cloud form matching, offline handling, review, PDF filling,
   sharing and printing.

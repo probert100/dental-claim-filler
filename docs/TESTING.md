@@ -68,7 +68,8 @@ No receipt at hand? Pick any photo and choose **Enter values by hand**.
 - **Turn the photo and read again** opens the photo: turn it either way, pinch or double-tap
   to zoom in (only the part in view is read), and switch on **Read in parts** for a long or
   faint receipt. The photo is then cleaned up and read a few rows at a time; the reading
-  screen shows "part 2 of 3". This takes a few seconds per part.
+  screen shows "part 2 of 3". With the sample this takes about 13 seconds and gives the
+  same three lines.
 - The dentist's NPI (box 54) is not read from receipts, so it starts empty and red. The
   sample prints it: type `1234567893`. Try an 11-digit number first: the field says "11
   digits entered. An NPI has exactly 10." and **Generate PDF** stays disabled until you fix

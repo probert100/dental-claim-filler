@@ -93,6 +93,12 @@ data class AiFailure(val kind: Kind, val detail: String? = null) {
         BackgroundBlocked,
         /** The image plus prompt is over the on-device request limit. */
         RequestTooLarge,
+        /**
+         * AICore's check on the request refused the image or prompt before the model ran.
+         * Seen on the S25 for some cut-out strips of a receipt: an almost blank one, and a
+         * cleaned-up letterhead whose colour original passed.
+         */
+        InputRefused,
         /** The model answered, but not with an object matching the schema. */
         NoUsableAnswer,
         /** A cloud call could not reach the service: no connection, or it timed out. */

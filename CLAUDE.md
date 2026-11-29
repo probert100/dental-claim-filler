@@ -166,6 +166,19 @@ Read with `javap` from firebase-ai 18.2.0 and firebase-ai-ondevice 16.0.0-beta08
 - With no on-device model (emulator), `ONLY_ON_DEVICE` throws
   `FirebaseAIOnDeviceNotAvailableException`, and `checkStatus()` returns `UNAVAILABLE`.
 
+## API facts confirmed on the S25 (Nov 29, 2026)
+
+- `GenAiException.ErrorCode.REQUEST_PROCESSING_ERROR` (4) is AICore's check on the input.
+  It fails in under 100 ms, before the model runs, and arrives as
+  `FirebaseAIOnDeviceUnknownException`. Mapped to `AiFailure.Kind.InputRefused`.
+- It refused some cut-out strips of the sample receipt: an almost blank strip in every
+  form (cleaned, colour, padded), and a cleaned-up letterhead strip whose colour original
+  passed. Whole receipts, the card and the license were never refused. So strips are cut
+  to hold similar amounts of text (`extract/Bands.kt`), and a refused request is retried
+  once with the picture as photographed (`ReceiptReader.orIfRefused`).
+- An empty `procedures` list is a valid structured answer (a strip with no procedures).
+- Reading in parts: about 2 to 9 s per strip on the S25.
+
 ## PDF facts confirmed on Nov 27, 2026
 
 - The 2019 form (Delta Dental copy) has no `/DR` font resources, yet its fields' `/DA` name

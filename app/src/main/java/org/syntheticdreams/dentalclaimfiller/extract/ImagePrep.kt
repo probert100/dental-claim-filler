@@ -149,20 +149,20 @@ object ImagePrep {
     }
 
     /**
-     * One strip of a receipt, cleaned up and ready to send. [band] is in rows of a page
-     * [pageHeight] rows tall; [source] is the same picture at any size, the larger the better.
-     * Does not recycle [source].
+     * One strip of a receipt, ready to send: cleaned up, or as photographed with [clean] off.
+     * [band] is in rows of a page [pageHeight] rows tall; [source] is the same picture at any
+     * size, the larger the better. Always a new Bitmap; does not recycle [source].
      */
-    fun bandOf(source: Bitmap, band: Band, pageHeight: Int): Bitmap {
+    fun bandOf(source: Bitmap, band: Band, pageHeight: Int, clean: Boolean = true): Bitmap {
         val factor = source.height.toFloat() / pageHeight
         val top = (band.top * factor).toInt().coerceIn(0, source.height - 1)
         val bottom = Math.ceil((band.bottom * factor).toDouble()).toInt().coerceIn(top + 1, source.height)
         val strip = Bitmap.createBitmap(source, 0, top, source.width, bottom - top)
         val sized = scaled(strip)
         if (sized !== strip && strip !== source) strip.recycle()
-        val clean = cleaned(sized).bitmap
+        val result = if (clean) cleaned(sized).bitmap else sized.copy(Bitmap.Config.ARGB_8888, false)
         if (sized !== source) sized.recycle()
-        return clean
+        return result
     }
 
     /** A turned copy of [bitmap] (or [bitmap] itself for a whole turn). Does not recycle it. */

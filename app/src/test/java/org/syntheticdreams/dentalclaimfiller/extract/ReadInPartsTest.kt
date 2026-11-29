@@ -80,7 +80,7 @@ class ReadInPartsTest {
         val bands = Bands.split(ink, 400, 3)
         assertEquals(3, bands.size)
         assertEquals(0, bands.first().top)
-        assertEquals(600, bands.last().bottom)
+        assertEquals("ends where the text ends", 594, bands.last().bottom)
         bands.zipWithNext { above, below ->
             assertEquals("strips meet without overlap", above.bottom, below.top)
             assertEquals("the cut row is blank", 0, ink[above.bottom])
@@ -99,6 +99,28 @@ class ReadInPartsTest {
             assertTrue("overlap of ${above.bottom - below.top}", above.bottom - below.top >= 16)
         }
         assertEquals(600, bands.last().bottom)
+    }
+
+    @Test fun noStripIsBlankPaper() {
+        // Text in the top 300 rows, then blank paper and one footer line at the bottom.
+        val ink = IntArray(900) { y -> if ((y < 300 && y % 20 < 14) || y in 870..880) 130 else 0 }
+        val bands = Bands.split(ink, 400, 3)
+        assertTrue(bands.size in 2..3)
+        for (band in bands) {
+            val text = (band.top until band.bottom).sumOf { ink[it] }
+            assertTrue("a strip with ${text / 130} rows of text", text >= 130 * 14 * 3)
+            assertTrue(band.height >= 66)
+        }
+        assertEquals(0, bands.first().top)
+        assertEquals(881, bands.last().bottom)
+        // The strips above the last one stop where their text stops.
+        assertTrue(bands.dropLast(1).all { it.bottom <= 310 })
+    }
+
+    @Test fun aHeavyHeadingDoesNotMakeASliver() {
+        // A thick black bar holds most of the ink; strips are still at least a sixth as tall as wide.
+        val ink = IntArray(600) { y -> if (y in 10..30) 390 else if (y % 20 < 14) 40 else 0 }
+        assertTrue(Bands.split(ink, 400, 3).all { it.height >= 66 })
     }
 
     @Test fun aRuledFormStillCountsItsGapsAsBlank() {

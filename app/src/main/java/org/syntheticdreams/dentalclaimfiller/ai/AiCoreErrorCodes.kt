@@ -8,6 +8,8 @@ package org.syntheticdreams.dentalclaimfiller.ai
 internal object AiCoreErrorCodes {
     const val EXCEPTION_CLASS = "com.google.mlkit.genai.common.GenAiException"
 
+    /** The request did not pass AICore's own check on the input. It fails at once, before the model runs. */
+    const val REQUEST_PROCESSING_ERROR = 4
     const val NOT_AVAILABLE = 8
     const val BUSY = 9
     const val REQUEST_TOO_LARGE = 12
@@ -25,6 +27,7 @@ internal object AiCoreErrorCodes {
         PER_APP_BATTERY_USE_QUOTA_EXCEEDED -> AiFailure.Kind.QuotaExceeded
         BACKGROUND_USE_BLOCKED -> AiFailure.Kind.BackgroundBlocked
         REQUEST_TOO_LARGE -> AiFailure.Kind.RequestTooLarge
+        REQUEST_PROCESSING_ERROR -> AiFailure.Kind.InputRefused
         NOT_AVAILABLE, NOT_SUPPORTED, AICORE_INCOMPATIBLE, NEEDS_SYSTEM_UPDATE -> AiFailure.Kind.ModelUnavailable
         STRUCTURED_OUTPUT_RESPONSE_ERROR, STRUCTURED_OUTPUT_MAX_TOKENS_ERROR -> AiFailure.Kind.NoUsableAnswer
         else -> null

@@ -143,7 +143,7 @@ class ReceiptReader(
      */
     private suspend fun readInParts(id: String, photo: Bitmap) {
         val page = withContext(Dispatchers.Default) { ImagePrep.cleaned(photo) }
-        val header = ai.extractHeader(page.bitmap)
+        val header = ai.extractHeader(page.bitmap).orIfRefused { ai.extractHeader(photo) }
         recycle(page.bitmap)
         if (header is AiResult.Failure && header.failure.kind in STOPS) {
             recycle(photo)
@@ -160,7 +160,10 @@ class ReceiptReader(
             for ((index, band) in bands.withIndex()) {
                 _state.value = ReadState.Reading(id, 2, part = index + 1, parts = bands.size)
                 val strip = withContext(Dispatchers.Default) { ImagePrep.bandOf(source, band, photo.height) }
-                val result = ai.extractProcedures(strip, part = bands.size > 1)
+                val result = ai.extractProcedures(strip, part = bands.size > 1).orIfRefused {
+                    val asTaken = withContext(Dispatchers.Default) { ImagePrep.bandOf(source, band, photo.height, clean = false) }
+                    ai.extractProcedures(asTaken, part = bands.size > 1).also { recycle(asTaken) }
+                }
                 recycle(strip)
                 when (result) {
                     is AiResult.Success -> {
@@ -196,6 +199,13 @@ class ReceiptReader(
         )
         _state.value = ReadState.Done(id)
     }
+
+    /**
+     * AICore's input check sometimes refuses a cleaned-up picture whose original it accepts
+     * (seen on the S25), so a refused request is tried once more with the picture as taken.
+     */
+    private suspend fun <T> AiResult<T>.orIfRefused(asTaken: suspend () -> AiResult<T>): AiResult<T> =
+        if (this is AiResult.Failure && failure.kind == AiFailure.Kind.InputRefused) asTaken() else this
 
     /** The larger copy of [photo], or null when there is none or it shows a different shape. */
     private suspend fun loadLargerCopy(id: String, photo: Bitmap): Bitmap? = withContext(Dispatchers.IO) {

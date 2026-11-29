@@ -19,6 +19,8 @@ object Bands {
     const val MAX = 6
     private const val MIN_BAND_ROWS = 40
     private const val MIN_GAP_ROWS = 2
+    /** Paper kept above and below a strip's text. */
+    private const val EDGE_ROWS = 8
     /** How many procedures at a seam are checked for having been read twice. */
     private const val SEAM_LINES = 2
 
@@ -29,24 +31,39 @@ object Bands {
     }
 
     /**
-     * Cuts a photo into [count] strips. [rowInk] is the number of ink pixels in each row
-     * ([InkCleanup.rowInk]). Each cut goes in the widest blank gap between text lines near the
-     * even split; with no gap there (tilted or crowded text) the two strips overlap instead.
+     * Cuts a photo into up to [count] strips. [rowInk] is the number of ink pixels in each row
+     * ([InkCleanup.rowInk]). The strips hold about the same amount of text each, not the same
+     * height, so none is a nearly blank piece of paper (AICore refuses those) and crowded
+     * parts get the shorter strips. Each cut goes in the widest blank gap between text lines
+     * near that point; with no gap there (tilted or crowded text) the two strips overlap
+     * instead. Blank paper above and below each strip's text is left out.
      */
     fun split(rowInk: IntArray, width: Int, count: Int): List<Band> {
         val height = rowInk.size
-        if (count <= 1 || height < count * MIN_BAND_ROWS) return listOf(Band(0, height))
+        val whole = listOf(Band(0, height))
         val blankAtMost = maxOf(2, width / 100)
-        val bandRows = height / count
-        val window = bandRows / 4
-        val overlap = maxOf(bandRows / 16, 8)
+        val first = rowInk.indexOfFirst { it > blankAtMost }
+        val last = rowInk.indexOfLast { it > blankAtMost }
+        if (count <= 1 || first < 0) return whole
+        val minRows = maxOf(MIN_BAND_ROWS, width / 6)
+        val textRows = last + 1 - first
+        if (textRows < count * minRows) return whole
+        val window = textRows / count / 4
+        val overlap = maxOf(textRows / count / 16, 8)
+        var totalInk = 0L
+        for (y in first..last) totalInk += rowInk[y]
 
         val bands = mutableListOf<Band>()
-        var top = 0
+        var top = first
         var overlapped = false
+        var row = first
+        var inkSoFar = 0L
         for (k in 1 until count) {
-            val ideal = k * height / count
-            val gap = gapNear(rowInk, ideal, window, blankAtMost)
+            // The row where k of the count shares of the text end, but never a sliver of a strip.
+            while (row < last && inkSoFar + rowInk[row] <= totalInk * k / count) inkSoFar += rowInk[row++]
+            val ideal = maxOf(row, top + minRows)
+            if (ideal > last + 1 - minRows) break
+            val gap = gapNear(rowInk, ideal, maxOf(ideal - window, top + minRows), minOf(ideal + window, last + 1 - minRows), blankAtMost)
             if (gap != null) {
                 bands += Band(top, gap, overlapped)
                 top = gap
@@ -57,14 +74,23 @@ object Bands {
                 overlapped = true
             }
         }
-        bands += Band(top, height, overlapped)
-        return bands
+        bands += Band(top, last + 1, overlapped)
+        return bands.map { trimmed(it, rowInk, blankAtMost) }
     }
 
-    /** The middle of the longest run of blank rows within [window] rows of [ideal], or null. */
-    private fun gapNear(rowInk: IntArray, ideal: Int, window: Int, blankAtMost: Int): Int? {
-        val from = maxOf(1, ideal - window)
-        val to = minOf(rowInk.size - 1, ideal + window)
+    /** [band] without the blank paper above and below its text, keeping a small margin. */
+    private fun trimmed(band: Band, rowInk: IntArray, blankAtMost: Int): Band {
+        var top = band.top
+        var bottom = band.bottom
+        while (top < bottom - 1 && rowInk[top] <= blankAtMost) top++
+        while (bottom > top + 1 && rowInk[bottom - 1] <= blankAtMost) bottom--
+        return band.copy(top = maxOf(band.top, top - EDGE_ROWS), bottom = minOf(band.bottom, bottom + EDGE_ROWS))
+    }
+
+    /** The middle of the longest run of blank rows from [lowest] to [highest], the nearest to [ideal] if several are as long, or null. */
+    private fun gapNear(rowInk: IntArray, ideal: Int, lowest: Int, highest: Int, blankAtMost: Int): Int? {
+        val from = maxOf(1, lowest)
+        val to = minOf(rowInk.size - 1, highest)
         var best: IntRange? = null
         var start = -1
         for (y in from..to + 1) {
