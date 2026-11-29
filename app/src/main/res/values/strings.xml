@@ -11,6 +11,7 @@
     <string name="home_new_claim_body">Photograph the receipt from your dentist. The claim form is filled in for you to review.</string>
     <string name="home_photograph_receipt">Photograph a receipt</string>
     <string name="home_choose_from_gallery">Choose from gallery</string>
+    <string name="home_scan_tip">Tip: for a long or crowded receipt, scan it with your camera\'s document mode if it has one, then use Choose from gallery. A flat, close-up page reads best.</string>
     <string name="home_recent_claims">Recent claims</string>
     <string name="home_empty_title">No claims yet</string>
     <string name="home_empty_body">Claims you start appear here, so you can finish a draft or share a form again.</string>

@@ -73,7 +73,8 @@ object ClaimRules {
                     Level.Warning,
                     Where.Read,
                     "These procedure codes look made up rather than read from the receipt. Check each " +
-                        "one against the photo. If the photo is sideways, turn it and read it again.",
+                        "one against the photo. If the photo is sideways, turn it and read it again. " +
+                        "A close-up scan from your camera's document mode reads best.",
                     fix = Fix.ReadAgain,
                 ),
             )

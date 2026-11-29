@@ -44,7 +44,9 @@ names are sent.
 
 The release page has a fictional sample receipt, `sample-receipt.png`: Maple Street Dental,
 patient Sam Avery, 11/24/2026, three procedures, $255.00. Print it or show it on another
-screen. Any itemized dental receipt also works, printed or handwritten with ticked rows.
+screen. Other itemized dental receipts work too. Long, crowded tick-box forms are hard for
+the on-device model: scan them close up with your camera's document mode, if it has one,
+and pick the scan from the gallery (Home shows this tip).
 
 On Home, tap **Photograph a receipt** (or **Choose from gallery** if you saved the image to
 the phone).

@@ -262,6 +262,13 @@ private fun NewClaimCard(onPhotographReceipt: () -> Unit, onChooseFromGallery: (
         ) {
             Text(stringResource(R.string.home_choose_from_gallery), fontSize = 15.sp, fontWeight = FontWeight.Medium)
         }
+        // The phone's own document scanner (outside this app) crops and flattens the page,
+        // which helps the on-device model most with long, crowded receipts.
+        Text(
+            stringResource(R.string.home_scan_tip),
+            style = MaterialTheme.typography.bodySmall,
+            color = DcColors.OnDark,
+        )
     }
 }
 
