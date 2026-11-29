@@ -17,7 +17,10 @@ class DocumentFillTest {
     private fun license(
         first: String = "JORDAN", last: String = "AVERY", dob: String = "01/15/1980", sex: String = "F",
         street: String = "123 MAPLE ST", city: String = "PORTLAND", state: String = "OR", zip: String = "97201",
-    ) = DriverLicense(first, last, dob, sex, street, city, state, zip)
+    ) = DriverLicense(
+        lastName = last, firstName = first, dateOfBirth = dob, sex = sex,
+        street = street, city = city, state = state, zip = zip,
+    )
 
     @Test fun cardFillsNameIdsAndEmployer() {
         val card = InsuranceCard("JORDAN", "AVERY", "sample 48213", " 00000 ", "Example Co.")

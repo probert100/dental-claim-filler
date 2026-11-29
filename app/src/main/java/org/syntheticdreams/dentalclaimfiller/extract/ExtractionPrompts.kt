@@ -32,11 +32,11 @@ object ExtractionPrompts {
 
     /** Your details from a driver's license. The license number is not asked for. */
     const val DRIVER_LICENSE =
-        "This photo is a US driver's license or state ID card. Read the person's first name, " +
-            "last name, date of birth, sex, and home address split into street, city, state " +
-            "and ZIP. US licenses number the name lines: line 1 is the family (last) name and " +
-            "line 2 is the given (first) name. Copy each value as printed. Use an empty string for anything that is not " +
-            "on the card."
+        "This photo is a US driver's license or state ID card. US licenses number the name " +
+            "lines: line 1 is the family (last) name and line 2 is the given (first) name. Read " +
+            "the last name, the first name, the date of birth, the sex, and the home address " +
+            "split into street, city, state and ZIP. Copy each value as printed. Use an empty " +
+            "string for anything that is not on the card."
 
     /** Procedure explanations. Only the code and the description from the receipt go in. */
     fun explain(code: String, description: String): String =

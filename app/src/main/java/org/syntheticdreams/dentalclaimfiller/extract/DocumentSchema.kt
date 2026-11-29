@@ -30,10 +30,12 @@ data class InsuranceCard(
 @Serializable
 @Generable(description = "Personal details printed on a US driver's license or state ID card")
 data class DriverLicense(
-    @Guide(description = "Given (first) name, without middle names. On most licenses this is line 2")
-    val firstName: String,
-    @Guide(description = "Family (last) name. On most licenses this is line 1, printed above the given name")
+    // Family name first: the model fills fields in order, and licenses print the family
+    // name first (line 1). With firstName first, Gemini Nano copied line 1 into it.
+    @Guide(description = "Family (last) name: the name line marked 1, printed above the given name")
     val lastName: String,
+    @Guide(description = "Given (first) name: the name line marked 2, without middle names")
+    val firstName: String,
     @Guide(description = "Date of birth (DOB) as MM/DD/YYYY")
     val dateOfBirth: String,
     @Guide(description = "Sex as printed: M, F or X")

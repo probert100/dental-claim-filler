@@ -170,9 +170,12 @@ claims by hand, check them and fill the form. To turn the AI features on:
 
 - Tested on a Samsung Galaxy S25 Ultra (Android 17) with Gemini Nano: the sample receipt
   is read on the phone in about 9 seconds, and procedure explanations come from the phone.
-- Filling Your details from the sample insurance card and license was tested in the cloud
-  path on the emulator (consent, reading, declining). On the phone it uses the same
-  on-device request as receipts.
+- Filling Your details from the sample insurance card and license was tested on the S25
+  (read on the phone in about 6 seconds each) and in the cloud path on the emulator
+  (consent, reading, declining). Gemini Nano sometimes drops the last character of a value
+  ("Aver" for "Avery", "0000" for "00000"), which is why the values fill the screen unsaved
+  for you to check. Its first answers put the family name in the first-name field; the
+  schema now asks for the family name first, in the order licenses print it.
 - Tested on an Android 17 emulator, which has no on-device model: the cloud fallback with
   consent, cloud explanations, cloud form matching, offline handling, review, PDF filling,
   sharing and printing.
