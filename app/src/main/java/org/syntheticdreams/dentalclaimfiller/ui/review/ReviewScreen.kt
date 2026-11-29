@@ -26,6 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,7 +59,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.nullable
 import org.syntheticdreams.dentalclaimfiller.DentalClaimApp
 import org.syntheticdreams.dentalclaimfiller.R
+import org.syntheticdreams.dentalclaimfiller.extract.CropRect
 import org.syntheticdreams.dentalclaimfiller.extract.ImagePrep
+import org.syntheticdreams.dentalclaimfiller.ui.components.ZoomableImage
+import org.syntheticdreams.dentalclaimfiller.ui.components.rememberZoomState
 import org.syntheticdreams.dentalclaimfiller.data.Claim
 import org.syntheticdreams.dentalclaimfiller.data.ClaimLine
 import org.syntheticdreams.dentalclaimfiller.data.ClaimsState
@@ -180,13 +184,13 @@ private fun ReviewContent(
     // replaces this draft's values.
     var turning by rememberSaveable { mutableStateOf(false) }
     var rereading by remember { mutableStateOf(false) }
-    fun readAgain(quarterTurns: Int) {
+    fun readAgain(quarterTurns: Int, crop: CropRect?) {
         if (rereading) return
         rereading = true
         turning = false
         scope.launch {
             withContext(Dispatchers.IO) {
-                app.receiptPhotos.read(draft.id)?.let { app.receiptPhotos.save(draft.id, ImagePrep.rotateJpeg(it, quarterTurns)) }
+                app.receiptPhotos.read(draft.id)?.let { app.receiptPhotos.save(draft.id, ImagePrep.rotateJpeg(it, quarterTurns, crop)) }
             }
             app.receiptReader.start(draft.id, again = true)
             onReadAgain(draft.id)
@@ -613,9 +617,11 @@ private fun LineDialog(line: ClaimLine, isNew: Boolean, onSave: (ClaimLine) -> U
 }
 
 @Composable
-private fun TurnDialog(photo: Bitmap, onRead: (quarterTurns: Int) -> Unit, onClose: () -> Unit) {
-    var turns by rememberSaveable { mutableStateOf(0) }
+private fun TurnDialog(photo: Bitmap, onRead: (quarterTurns: Int, crop: CropRect?) -> Unit, onClose: () -> Unit) {
+    var turns by rememberSaveable { mutableIntStateOf(0) }
     var shown by remember { mutableStateOf(photo) }
+    // Turning starts from the whole photo again.
+    val zoom = rememberZoomState(turns)
     LaunchedEffect(turns) {
         shown = withContext(Dispatchers.Default) { ImagePrep.turn(photo, turns) }
     }
@@ -631,17 +637,20 @@ private fun TurnDialog(photo: Bitmap, onRead: (quarterTurns: Int) -> Unit, onClo
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
             )
-            Image(
-                shown.asImageBitmap(),
+            ZoomableImage(
+                shown,
+                zoom,
                 contentDescription = stringResource(R.string.receipt_photo),
-                contentScale = ContentScale.Fit,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SecondaryButton(stringResource(R.string.review_turn_left), onClick = { turns -= 1 }, modifier = Modifier.weight(1f))
                 SecondaryButton(stringResource(R.string.review_turn_right), onClick = { turns += 1 }, modifier = Modifier.weight(1f))
             }
-            PrimaryButton(stringResource(R.string.review_turn_read), onClick = { onRead(turns) })
+            PrimaryButton(
+                stringResource(if (zoom.zoomed) R.string.review_turn_read_part else R.string.review_turn_read),
+                onClick = { onRead(turns, zoom.visibleRect(shown.width, shown.height)) },
+            )
             QuietButton(stringResource(R.string.cancel), onClick = onClose, modifier = Modifier.fillMaxWidth())
         }
     }
@@ -652,10 +661,10 @@ private fun PhotoViewer(photo: Bitmap, onClose: () -> Unit) {
     val closeLabel = stringResource(R.string.close)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-            Image(
-                photo.asImageBitmap(),
+            ZoomableImage(
+                photo,
+                rememberZoomState(photo),
                 contentDescription = stringResource(R.string.receipt_photo),
-                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
             Box(

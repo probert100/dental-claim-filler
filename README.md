@@ -181,7 +181,8 @@ claims by hand, check them and fill the form. To turn the AI features on:
   unmarked rows, even after the photo was turned upright. The review screen now flags
   that pattern ("These procedure codes look made up"), checks the NPI's check digit and
   warns about dates over a year old. "Turn the photo and read again" opens a preview to turn
-  the photo either way before reading it once more.
+  the photo either way and pinch to zoom in on the receipt; only the part in view is read.
+  On that receipt, zooming in still did not give Nano readable codes.
 - Tested on an Android 17 emulator, which has no on-device model: the cloud fallback with
   consent, cloud explanations, cloud form matching, offline handling, review, PDF filling,
   sharing and printing.

@@ -58,13 +58,20 @@ object ImagePrep {
         return out.toByteArray()
     }
 
-    /** Turns a stored JPEG by [quarterTurns] quarter turns clockwise (negative: counterclockwise). */
-    suspend fun rotateJpeg(jpeg: ByteArray, quarterTurns: Int = 1): ByteArray = withContext(Dispatchers.Default) {
-        if (quarterTurns.mod(4) == 0) return@withContext jpeg
+    /**
+     * Turns a stored JPEG by [quarterTurns] quarter turns clockwise (negative: counterclockwise),
+     * then keeps only [crop] (in the turned image's pixels), if given.
+     */
+    suspend fun rotateJpeg(jpeg: ByteArray, quarterTurns: Int = 1, crop: CropRect? = null): ByteArray = withContext(Dispatchers.Default) {
+        if (quarterTurns.mod(4) == 0 && crop == null) return@withContext jpeg
         val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: error("Could not decode image")
         val turned = turn(bitmap, quarterTurns)
         if (turned !== bitmap) bitmap.recycle()
-        toJpeg(turned).also { turned.recycle() }
+        val kept = crop?.clampedTo(turned.width, turned.height)?.takeIf { it.width > 0 && it.height > 0 }
+            ?.let { Bitmap.createBitmap(turned, it.left, it.top, it.width, it.height) }
+            ?: turned
+        if (kept !== turned) turned.recycle()
+        toJpeg(kept).also { kept.recycle() }
     }
 
     /** A turned copy of [bitmap] (or [bitmap] itself for a whole turn). Does not recycle it. */
@@ -78,7 +85,45 @@ object ImagePrep {
 }
 
 /** Size math for [ImagePrep], kept free of Android types so it is unit tested. */
+/** A rectangle in image pixels; right and bottom are exclusive. */
+data class CropRect(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val width get() = right - left
+    val height get() = bottom - top
+    fun clampedTo(w: Int, h: Int) = CropRect(left.coerceIn(0, w), top.coerceIn(0, h), right.coerceIn(0, w), bottom.coerceIn(0, h))
+}
+
 object ImageMath {
+    /**
+     * The part of an image the user sees after zooming. The image is fitted (ContentScale.Fit)
+     * and centered in a [boxW] by [boxH] view, then scaled by [scale] around the view's center
+     * and moved by [panX], [panY]. Returns null when the whole image is in view.
+     */
+    fun visibleRect(boxW: Float, boxH: Float, imageW: Int, imageH: Int, scale: Float, panX: Float, panY: Float): CropRect? {
+        if (scale <= 1.001f || boxW <= 0f || boxH <= 0f || imageW <= 0 || imageH <= 0) return null
+        val fit = minOf(boxW / imageW, boxH / imageH)
+        val originX = (boxW - imageW * fit) / 2
+        val originY = (boxH - imageH * fit) / 2
+        // A view point p came from (p - center - pan) / scale + center before zooming.
+        fun imageX(viewX: Float) = ((viewX - boxW / 2 - panX) / scale + boxW / 2 - originX) / fit
+        fun imageY(viewY: Float) = ((viewY - boxH / 2 - panY) / scale + boxH / 2 - originY) / fit
+        val rect = CropRect(
+            Math.floor(imageX(0f).toDouble()).toInt(),
+            Math.floor(imageY(0f).toDouble()).toInt(),
+            Math.ceil(imageX(boxW).toDouble()).toInt(),
+            Math.ceil(imageY(boxH).toDouble()).toInt(),
+        ).clampedTo(imageW, imageH)
+        return rect.takeUnless { it.left == 0 && it.top == 0 && it.right == imageW && it.bottom == imageH }
+    }
+
+    /** How far the zoomed image can move before an edge comes into the view. */
+    fun maxPan(boxW: Float, boxH: Float, imageW: Int, imageH: Int, scale: Float): Pair<Float, Float> {
+        if (imageW <= 0 || imageH <= 0) return 0f to 0f
+        val fit = minOf(boxW / imageW, boxH / imageH)
+        val shownW = imageW * fit * scale
+        val shownH = imageH * fit * scale
+        return maxOf(0f, (shownW - boxW) / 2) to maxOf(0f, (shownH - boxH) / 2)
+    }
+
     /** Largest power of two that keeps the decoded long edge at or above [targetLongEdge]. */
     fun sampleSizeFor(width: Int, height: Int, targetLongEdge: Int): Int {
         val longEdge = maxOf(width, height)
