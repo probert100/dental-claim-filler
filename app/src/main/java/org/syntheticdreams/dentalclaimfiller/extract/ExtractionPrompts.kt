@@ -23,6 +23,21 @@ object ExtractionPrompts {
     /** The cloud fallback: one request with both parts, so the photo is sent once. */
     const val FULL = HEADER + " Then list the procedures. " + PROCEDURES
 
+    /** Your details from the front of an insurance card. */
+    const val INSURANCE_CARD =
+        "This photo is a dental or health insurance member ID card. Read the member's first " +
+            "and last name, the member or subscriber ID, the group number and the group or " +
+            "employer name. Copy each value as printed. Use an empty string for anything that " +
+            "is not on the card."
+
+    /** Your details from a driver's license. The license number is not asked for. */
+    const val DRIVER_LICENSE =
+        "This photo is a US driver's license or state ID card. Read the person's first name, " +
+            "last name, date of birth, sex, and home address split into street, city, state " +
+            "and ZIP. US licenses number the name lines: line 1 is the family (last) name and " +
+            "line 2 is the given (first) name. Copy each value as printed. Use an empty string for anything that is not " +
+            "on the card."
+
     /** Procedure explanations. Only the code and the description from the receipt go in. */
     fun explain(code: String, description: String): String =
         "In one plain sentence of at most 20 words, explain to a patient what this dental " +

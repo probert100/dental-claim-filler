@@ -264,4 +264,37 @@
         <item quantity="one">Matched %d more field in the cloud.</item>
         <item quantity="other">Matched %d more fields in the cloud.</item>
     </plurals>
+    <!-- Fill in Your details from a photo of an insurance card or driver's license -->
+    <string name="scan_title">Fill in from a photo</string>
+    <string name="scan_caption">Read on this phone when it can. Check the values, then save. The photo isn\'t kept.</string>
+    <string name="scan_insurance_card">Insurance card</string>
+    <string name="scan_driver_license">Driver\'s license</string>
+    <string name="scan_camera">Photo</string>
+    <string name="scan_gallery">Gallery</string>
+    <string name="scan_photo_of">Take a photo of the %1$s</string>
+    <string name="scan_gallery_of">Choose a photo of the %1$s</string>
+    <string name="scan_reading_phone">Reading the %1$s on this phone…</string>
+    <string name="scan_reading_cloud">Reading the %1$s in the cloud…</string>
+    <string name="scan_read_phone">Read on this phone</string>
+    <string name="scan_read_cloud">Read in the cloud</string>
+    <string name="scan_filled">Filled in from the %1$s: %2$s. Check them, then save.</string>
+    <string name="scan_nothing_found">Nothing usable was found on the %1$s. Try a sharper photo, or type the details.</string>
+    <string name="scan_not_opened">That photo couldn\'t be opened. Try another one.</string>
+    <string name="scan_failed_phone">This phone couldn\'t read it just now. Try a sharper photo, or type the details.</string>
+    <string name="scan_failed_no_model">This phone can\'t read photos on its own yet.</string>
+    <string name="scan_failed_no_ai">Reading photos is off in this build. Type the details instead.</string>
+    <string name="scan_failed_offline">The phone is offline, so the photo was not sent. Type the details, or try again later.</string>
+    <string name="scan_failed_cloud">The cloud couldn\'t read it. Type the details instead.</string>
+    <string name="scan_use_cloud">Read it in the cloud instead</string>
+    <string name="scan_consent_title">Read this %1$s in the cloud?</string>
+    <string name="scan_consent_body">This phone can\'t read photos on its own. You can send this one photo to Google\'s Gemini service to be read, once, or type the details yourself. The app doesn\'t keep the photo.</string>
+    <string name="scan_consent_body_failed">This phone couldn\'t read it. You can send this one photo to Google\'s Gemini service to be read, once, or type the details yourself. The app doesn\'t keep the photo.</string>
+    <string name="scan_consent_decline">Type them instead</string>
+    <string name="scan_field_name">name</string>
+    <string name="scan_field_dob">date of birth</string>
+    <string name="scan_field_gender">gender</string>
+    <string name="scan_field_subscriber_id">subscriber ID</string>
+    <string name="scan_field_group">group number</string>
+    <string name="scan_field_employer">employer</string>
+    <string name="scan_field_address">address</string>
 </resources>

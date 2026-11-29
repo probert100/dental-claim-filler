@@ -169,8 +169,9 @@ fun AppNavigation(app: DentalClaimApp) {
                 onEditDentist = { push(Route.Dentist(it)) },
                 template = app.claimFormTemplate,
                 ai = app.claimAi,
+                app = app,
             )
-            is Route.FamilyMember -> FamilyMemberScreen(app.profileRepository, route.id, onDone = ::pop)
+            is Route.FamilyMember -> FamilyMemberScreen(app.profileRepository, route.id, onDone = ::pop, app = app)
             is Route.Dentist -> DentistScreen(app.profileRepository, route.id, onDone = ::pop)
             Route.ExtractDebug -> if (BuildConfig.DEBUG) {
                 ExtractDebugScreen(app.claimAi, app.onDeviceModel, onBack = ::pop, onOpenPdfTest = { push(Route.PdfTest) })

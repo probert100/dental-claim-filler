@@ -2,7 +2,9 @@ package org.syntheticdreams.dentalclaimfiller.ai
 
 import android.graphics.Bitmap
 import kotlinx.coroutines.flow.Flow
+import org.syntheticdreams.dentalclaimfiller.extract.DriverLicense
 import org.syntheticdreams.dentalclaimfiller.extract.FullReceipt
+import org.syntheticdreams.dentalclaimfiller.extract.InsuranceCard
 import org.syntheticdreams.dentalclaimfiller.extract.ProcedureLines
 import org.syntheticdreams.dentalclaimfiller.pdf.FormFieldMatches
 import org.syntheticdreams.dentalclaimfiller.extract.ReceiptHeader
@@ -36,6 +38,12 @@ interface ClaimAi {
      * [code] and [description] go to the cloud. [cloudOnly] is the debug "no on-device model" switch.
      */
     suspend fun explainProcedure(code: String, description: String, cloudOnly: Boolean): AiResult<String>
+
+    /** Reads an insurance card for Your details. [inCloud] only after the user agreed for this photo. */
+    suspend fun readInsuranceCard(photo: Bitmap, inCloud: Boolean): AiResult<InsuranceCard>
+
+    /** Reads a driver's license for Your details. [inCloud] only after the user agreed for this photo. */
+    suspend fun readDriverLicense(photo: Bitmap, inCloud: Boolean): AiResult<DriverLicense>
 
     /** Matches claim form field names in the cloud. The prompt holds field names only, never user data. */
     suspend fun matchFormFields(prompt: String): AiResult<FormFieldMatches>

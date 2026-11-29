@@ -22,7 +22,9 @@ Built for Google's #BuildHybridAI 2026 hackathon.
 
 ## What it does
 
-1. **Profile, once.** Subscriber details, covered family members and saved dentists. Stored
+1. **Profile, once.** Subscriber details, covered family members and saved dentists. Type
+   them, or fill them in from a photo of your insurance card (name, subscriber ID, group
+   number, employer) and driver's license (name, date of birth, gender, address). Stored
    encrypted on the phone.
 2. **Claim form, once.** You import the blank, fillable ADA claim form PDF from your
    insurer's website. The app does not ship the form.
@@ -46,6 +48,8 @@ sensitive its data is:
 | --- | --- | --- |
 | Reading the receipt | `ONLY_ON_DEVICE` | Nothing |
 | Reading the receipt on a phone with no on-device model | `ONLY_IN_CLOUD`, only after the consent screen, every time | That one photo, once |
+| Filling Your details from an insurance card or driver's license | `ONLY_ON_DEVICE` | Nothing |
+| The same on a phone with no on-device model | `ONLY_IN_CLOUD`, only after a consent prompt for that photo | That one photo, once |
 | Explaining a procedure | `PREFER_ON_DEVICE` | The procedure code and description, only if the phone can't answer |
 | Matching a claim form whose field names differ | `ONLY_IN_CLOUD`, when you tap the button | The blank form's field names |
 | Checking and filling the form | No AI | Nothing |
@@ -75,6 +79,10 @@ Details:
 - **On the device by default.** Receipt reading uses `ONLY_ON_DEVICE`. The photo can reach
   the cloud only from the consent screen, which states what is sent and what stays, and is
   shown again for every receipt.
+- **Only what the form needs.** The driver's license schema has no field for the license
+  number, so the model never returns it and the app never holds it. Card and license photos
+  stay in memory only: they are never written to storage, and the camera's file is deleted
+  at once. The values fill the screen unsaved, so you check them before saving.
 - **Encrypted at rest.** The profile, claims, receipt photos, filled PDFs, explanations and
   settings are sealed with AES-256-GCM under a non-exportable Android Keystore key. Backup
   and device transfer are off.
@@ -162,6 +170,9 @@ claims by hand, check them and fill the form. To turn the AI features on:
 
 - Tested on a Samsung Galaxy S25 Ultra (Android 17) with Gemini Nano: the sample receipt
   is read on the phone in about 9 seconds, and procedure explanations come from the phone.
+- Filling Your details from the sample insurance card and license was tested in the cloud
+  path on the emulator (consent, reading, declining). On the phone it uses the same
+  on-device request as receipts.
 - Tested on an Android 17 emulator, which has no on-device model: the cloud fallback with
   consent, cloud explanations, cloud form matching, offline handling, review, PDF filling,
   sharing and printing.

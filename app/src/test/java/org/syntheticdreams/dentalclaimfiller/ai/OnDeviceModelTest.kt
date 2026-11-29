@@ -12,7 +12,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.syntheticdreams.dentalclaimfiller.extract.DriverLicense
 import org.syntheticdreams.dentalclaimfiller.extract.FullReceipt
+import org.syntheticdreams.dentalclaimfiller.extract.InsuranceCard
 import org.syntheticdreams.dentalclaimfiller.extract.ProcedureLines
 import org.syntheticdreams.dentalclaimfiller.extract.ReceiptHeader
 import org.syntheticdreams.dentalclaimfiller.pdf.FormFieldMatches
@@ -31,6 +33,8 @@ private class StatusAi(@Volatile var status: OnDeviceStatus, private val downloa
     override suspend fun extractProcedures(receipt: Bitmap): AiResult<ProcedureLines> = unused()
     override suspend fun extractReceiptInCloud(receipt: Bitmap): AiResult<FullReceipt> = unused()
     override suspend fun explainProcedure(code: String, description: String, cloudOnly: Boolean): AiResult<String> = unused()
+    override suspend fun readInsuranceCard(photo: Bitmap, inCloud: Boolean): AiResult<InsuranceCard> = unused()
+    override suspend fun readDriverLicense(photo: Bitmap, inCloud: Boolean): AiResult<DriverLicense> = unused()
     override suspend fun matchFormFields(prompt: String): AiResult<FormFieldMatches> = unused()
 }
 

@@ -23,6 +23,11 @@ Tap **Profile and claim form** at the bottom of Home.
 - Subscriber: Jordan Avery, born 01/15/1980, subscriber ID SAMPLE-48213, group 00000,
   employer Example Co., any address.
 - Add a family member: Sam Avery, spouse.
+- Or fill them in from photos: the release page has a fictional `sample-insurance-card.png`
+  and `sample-driver-license.png`. Next to **Insurance card** and **Driver's license**, tap
+  **Gallery** (or **Photo**) and pick each one. The fields fill in, and a note says which
+  ones and whether they were read on the phone or in the cloud. The license's number is
+  printed on the sample but is never read.
 - Tap **Save details**.
 
 ## 2. Import a blank claim form

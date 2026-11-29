@@ -57,6 +57,14 @@ private class FakeAi(
         calls += "explain $code ${if (cloudOnly) "cloud" else "phone"}"
         return explanation
     }
+    override suspend fun readInsuranceCard(photo: Bitmap, inCloud: Boolean): AiResult<InsuranceCard> {
+        calls += "card ${if (inCloud) "cloud" else "phone"}"
+        return AiResult.Success(InsuranceCard("JORDAN", "AVERY", "SAMPLE-48213", "00000", "EXAMPLE CO"), if (inCloud) AnsweredBy.Cloud else AnsweredBy.OnDevice, 5)
+    }
+    override suspend fun readDriverLicense(photo: Bitmap, inCloud: Boolean): AiResult<DriverLicense> {
+        calls += "license ${if (inCloud) "cloud" else "phone"}"
+        return AiResult.Failure(onDevice ?: AiFailure(AiFailure.Kind.Unknown))
+    }
     override suspend fun matchFormFields(prompt: String): AiResult<FormFieldMatches> {
         calls += "match"
         return AiResult.Failure(AiFailure(AiFailure.Kind.Offline))
@@ -164,6 +172,44 @@ class HybridTest {
         explainer.request("D1110", "Adult prophy")
         assertEquals(AnsweredBy.Cloud, explainer.await("D1110", "Adult prophy").answeredBy)
         assertEquals(listOf("explain D1110 cloud"), ai.calls)
+    }
+
+    /** The fakes never look at the image, so an instance without a constructor call is enough. */
+    private val photo: Bitmap = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe")
+        .apply { isAccessible = true }.get(null)
+        .let { unsafe -> unsafe.javaClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, Bitmap::class.java) as Bitmap }
+
+    @Test fun documentsAreReadOnThePhoneWhenItHasAModel() = runBlocking {
+        val ai = FakeAi()
+        val reader = DocumentReader(ai, modelStatus = { OnDeviceStatus.Available }, simulateNoModel = { false })
+        assertFalse(reader.asksBeforeReading())
+        val result = reader.read(DocumentKind.InsuranceCard, photo, agreedToCloud = false)
+        assertTrue(result is AiResult.Success && result.answeredBy == AnsweredBy.OnDevice)
+        assertEquals(listOf("card phone"), ai.calls)
+    }
+
+    @Test fun documentsAreNotSentWithoutConsentOnAPhoneWithNoModel() = runBlocking {
+        val ai = FakeAi()
+        val reader = DocumentReader(ai, modelStatus = { OnDeviceStatus.Unavailable }, simulateNoModel = { false })
+        assertTrue(reader.asksBeforeReading())
+        val refused = reader.read(DocumentKind.DriverLicense, photo, agreedToCloud = false)
+        assertEquals(AiFailure.Kind.ModelUnavailable, (refused as AiResult.Failure).failure.kind)
+        assertTrue(ai.calls.isEmpty())
+        reader.read(DocumentKind.InsuranceCard, photo, agreedToCloud = true)
+        assertEquals(listOf("card cloud"), ai.calls)
+    }
+
+    @Test fun demoSwitchAsksBeforeReadingDocuments() = runBlocking {
+        val reader = DocumentReader(FakeAi(), modelStatus = { OnDeviceStatus.Available }, simulateNoModel = { true })
+        assertTrue(reader.asksBeforeReading())
+    }
+
+    @Test fun cloudIsNotOfferedWhenItCannotHelp() {
+        val reader = DocumentReader(FakeAi(), modelStatus = { OnDeviceStatus.Available }, simulateNoModel = { false })
+        assertTrue(reader.cloudCanHelp(AiFailure(AiFailure.Kind.NoUsableAnswer)))
+        assertTrue(reader.cloudCanHelp(AiFailure(AiFailure.Kind.ModelUnavailable)))
+        assertFalse(reader.cloudCanHelp(AiFailure(AiFailure.Kind.FirebaseNotConfigured)))
+        assertFalse(reader.cloudCanHelp(AiFailure(AiFailure.Kind.BackgroundBlocked)))
     }
 
     @Test fun badCodesAndBlankDescriptionsAreNotExplained() {

@@ -18,7 +18,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.syntheticdreams.dentalclaimfiller.DentalClaimApp
 import org.syntheticdreams.dentalclaimfiller.R
+import org.syntheticdreams.dentalclaimfiller.extract.DocumentAnswer
+import org.syntheticdreams.dentalclaimfiller.extract.DocumentFill
+import org.syntheticdreams.dentalclaimfiller.extract.DocumentKind
 import org.syntheticdreams.dentalclaimfiller.data.Gender
 import org.syntheticdreams.dentalclaimfiller.ai.ClaimAi
 import org.syntheticdreams.dentalclaimfiller.pdf.ClaimFormTemplate
@@ -54,6 +58,7 @@ fun ProfileScreen(
     onEditDentist: (id: String?) -> Unit,
     template: ClaimFormTemplate,
     ai: ClaimAi,
+    app: DentalClaimApp,
 ) {
     val state by repository.state.collectAsState()
     val ready = state as? ProfileState.Ready ?: return LoadingScreen()
@@ -79,6 +84,15 @@ fun ProfileScreen(
             backLabel = stringResource(R.string.back),
         )
         if (ready.wasReset) NoticeCard(stringResource(R.string.profile_reset_notice))
+
+        DocumentScanCard(app, listOf(DocumentKind.InsuranceCard, DocumentKind.DriverLicense)) { answer ->
+            val filled = when (answer) {
+                is DocumentAnswer.Card -> DocumentFill.subscriberFromCard(draft, answer.card)
+                is DocumentAnswer.License -> DocumentFill.subscriberFromLicense(draft, answer.license, LocalDate.now())
+            }
+            draft = filled.value
+            filled.fields
+        }
 
         FieldPair {
             DcTextField(

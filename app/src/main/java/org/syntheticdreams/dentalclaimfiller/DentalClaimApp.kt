@@ -22,6 +22,7 @@ import org.syntheticdreams.dentalclaimfiller.data.KeystoreKey
 import org.syntheticdreams.dentalclaimfiller.data.Profile
 import org.syntheticdreams.dentalclaimfiller.data.ProfileRepository
 import org.syntheticdreams.dentalclaimfiller.data.ReceiptPhotos
+import org.syntheticdreams.dentalclaimfiller.extract.DocumentReader
 import org.syntheticdreams.dentalclaimfiller.extract.Explainer
 import org.syntheticdreams.dentalclaimfiller.extract.ExplanationCache
 import org.syntheticdreams.dentalclaimfiller.extract.ReceiptReader
@@ -96,6 +97,13 @@ class DentalClaimApp : Application() {
 
     /** Where the camera app writes a new photo. It is deleted as soon as the photo is prepared. */
     val captureDir: File get() = File(cacheDir, "capture")
+    val documentReader: DocumentReader by lazy {
+        DocumentReader(
+            claimAi,
+            modelStatus = { onDeviceModel.state.value.status },
+            simulateNoModel = { settings.current().simulateNoOnDeviceModel },
+        )
+    }
 
     override fun onCreate() {
         super.onCreate()

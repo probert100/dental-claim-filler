@@ -27,8 +27,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import org.syntheticdreams.dentalclaimfiller.extract.DriverLicense
 import org.syntheticdreams.dentalclaimfiller.extract.ExtractionPrompts
 import org.syntheticdreams.dentalclaimfiller.extract.FullReceipt
+import org.syntheticdreams.dentalclaimfiller.extract.InsuranceCard
 import org.syntheticdreams.dentalclaimfiller.pdf.FormFieldMatches
 import org.syntheticdreams.dentalclaimfiller.pdf.firebaseAISchema
 import org.syntheticdreams.dentalclaimfiller.extract.ProcedureLines
@@ -145,6 +147,23 @@ class FirebaseClaimAi(private val context: Context) : ClaimAi {
             val model = if (cloudOnly) explainCloudOnly else explainPhoneFirst
             val response = model.generateContent(ExtractionPrompts.explain(code, description))
             response.text?.trim()?.takeIf { it.isNotEmpty() } to response.inferenceSource
+        }
+
+    override suspend fun readInsuranceCard(photo: Bitmap, inCloud: Boolean): AiResult<InsuranceCard> =
+        readDocument(InsuranceCard.firebaseAISchema(), photo, ExtractionPrompts.INSURANCE_CARD, inCloud)
+
+    override suspend fun readDriverLicense(photo: Bitmap, inCloud: Boolean): AiResult<DriverLicense> =
+        readDocument(DriverLicense.firebaseAISchema(), photo, ExtractionPrompts.DRIVER_LICENSE, inCloud)
+
+    /** On the phone, or once in the cloud with no retries: the user agreed to send the photo once. */
+    private suspend fun <T : Any> readDocument(schema: JsonSchema<T>, photo: Bitmap, prompt: String, inCloud: Boolean): AiResult<T> =
+        if (!inCloud) {
+            generate(schema, photo, prompt)
+        } else {
+            attempt(retries = false) {
+                val response = cloudOnly.generateObject(schema, content { image(photo); text(prompt) })
+                response.getObject() to InferenceSource.IN_CLOUD
+            }
         }
 
     override suspend fun matchFormFields(prompt: String): AiResult<FormFieldMatches> =

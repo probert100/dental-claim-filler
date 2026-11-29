@@ -16,7 +16,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.syntheticdreams.dentalclaimfiller.DentalClaimApp
 import org.syntheticdreams.dentalclaimfiller.R
+import org.syntheticdreams.dentalclaimfiller.extract.DocumentAnswer
+import org.syntheticdreams.dentalclaimfiller.extract.DocumentFill
+import org.syntheticdreams.dentalclaimfiller.extract.DocumentKind
 import org.syntheticdreams.dentalclaimfiller.data.FamilyMember
 import org.syntheticdreams.dentalclaimfiller.data.Profile
 import org.syntheticdreams.dentalclaimfiller.data.ProfileRepository
@@ -41,7 +45,7 @@ import java.time.LocalDate
 
 /** Adds or edits one covered family member. [memberId] null means a new one. Saves straight to the profile. */
 @Composable
-fun FamilyMemberScreen(repository: ProfileRepository, memberId: String?, onDone: () -> Unit) {
+fun FamilyMemberScreen(repository: ProfileRepository, memberId: String?, onDone: () -> Unit, app: DentalClaimApp) {
     val state by repository.state.collectAsState()
     val ready = state as? ProfileState.Ready ?: return LoadingScreen()
     val existing = memberId?.let { id -> ready.profile.family.firstOrNull { it.id == id } }
@@ -90,6 +94,12 @@ fun FamilyMemberScreen(repository: ProfileRepository, memberId: String?, onDone:
             onBack = leave,
             backLabel = stringResource(R.string.back),
         )
+        DocumentScanCard(app, listOf(DocumentKind.DriverLicense)) { answer ->
+            val license = (answer as? DocumentAnswer.License)?.license ?: return@DocumentScanCard emptyList()
+            val filled = DocumentFill.memberFromLicense(draft, license, LocalDate.now())
+            draft = filled.value
+            filled.fields
+        }
         FieldPair {
             DcTextField(
                 label = stringResource(R.string.first_name),
