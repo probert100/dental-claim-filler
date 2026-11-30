@@ -5,8 +5,10 @@ fictional Avery family the project uses everywhere.
 
 ## Install
 
-Install the APK from the release page with `adb install -r app-debug.apk`, or open it on the
-phone and allow the install. It is a debug build on purpose: it includes the demo switch
+Download `dental-claim-filler-1.0.0-debug.apk` from the
+[release page](https://github.com/probert100/dental-claim-filler/releases/latest) and install it
+with `adb install -r dental-claim-filler-1.0.0-debug.apk`, or open it on the phone and allow
+the install. It is a debug build on purpose: it includes the demo switch
 described below.
 
 What you see depends on the phone:

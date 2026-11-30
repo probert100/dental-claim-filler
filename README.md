@@ -19,6 +19,7 @@ Built for Google's #BuildHybridAI 2026 hackathon.
 - [Architecture](#architecture)
 - [Build and run](#build-and-run)
 - [Trying it out](docs/TESTING.md)
+- [Download the APK and the fictional sample documents](https://github.com/probert100/dental-claim-filler/releases/latest)
 
 ## What it does
 
@@ -159,8 +160,8 @@ Requirements:
 Clone and build:
 
 ```
-git clone <repository URL>
-cd <repository folder>
+git clone https://github.com/probert100/dental-claim-filler.git
+cd dental-claim-filler
 ./gradlew assembleDebug
 ./gradlew testDebugUnitTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
