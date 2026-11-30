@@ -142,8 +142,10 @@ Firebase app config, as every Firebase app does. A fresh clone built and passed 
 without `google-services.json` and built with it. History sweep: no keys, tokens, PDFs,
 keystores, receipts or code lists in any commit; the only image is the launcher icon; the
 only codes are five used in test fixtures; the author email is in commit metadata.
-Not verified: a fresh install whose App Check debug token is not registered (the judge
-case). It should work while App Check is not enforced; the S25 run will show it.
+A fresh install whose App Check debug token is not registered (the judge case) was tried on
+the emulator on Nov 29: every cloud call failed, because the console had App Check for
+Firebase AI Logic set to "Enforced". It was switched to "Unenforced (monitoring only)" that
+evening. The console says it enforces again by itself on January 21, 2027.
 
 The original handoff contains:
 
