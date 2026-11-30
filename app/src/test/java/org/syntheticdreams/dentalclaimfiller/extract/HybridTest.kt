@@ -21,6 +21,7 @@ import org.syntheticdreams.dentalclaimfiller.ai.AnsweredBy
 import org.syntheticdreams.dentalclaimfiller.ai.ClaimAi
 import org.syntheticdreams.dentalclaimfiller.ai.ModelDownload
 import org.syntheticdreams.dentalclaimfiller.ai.OnDeviceStatus
+import org.syntheticdreams.dentalclaimfiller.ai.ReceiptView
 import org.syntheticdreams.dentalclaimfiller.data.AesGcmBox
 import org.syntheticdreams.dentalclaimfiller.data.AppSettings
 import org.syntheticdreams.dentalclaimfiller.data.ClaimList
@@ -45,7 +46,7 @@ private class FakeAi(
         calls += "header"
         return AiResult.Failure(onDevice ?: AiFailure(AiFailure.Kind.Unknown))
     }
-    override suspend fun extractProcedures(receipt: Bitmap, part: Boolean): AiResult<ProcedureLines> {
+    override suspend fun extractProcedures(receipt: Bitmap, shows: ReceiptView): AiResult<ProcedureLines> {
         calls += "procedures"
         return AiResult.Failure(onDevice ?: AiFailure(AiFailure.Kind.Unknown))
     }

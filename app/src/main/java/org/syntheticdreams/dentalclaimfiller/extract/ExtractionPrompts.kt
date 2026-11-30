@@ -31,6 +31,15 @@ object ExtractionPrompts {
             "an empty list. For each row give the procedure code (D and four digits), the " +
             "description as printed and the fee."
 
+    /** Only the rows with a fee written on them, cut out of the photo and stacked ([PricedRows]). */
+    const val PROCEDURES_ROWS =
+        "This picture shows rows cut out of a receipt from a dental office. Each row is one " +
+            "procedure that was done: a tick box, the procedure code (D and four digits), the " +
+            "description as printed, and at the end of the row the fee, written by hand on a " +
+            "line. Return every row, top to bottom, with its code, its description and its " +
+            "fee. Copy the fee as written; the printed lines over and under it are not part " +
+            "of its digits."
+
     /** The cloud fallback: one request with both parts, so the photo is sent once. */
     const val FULL = HEADER + " Then list the procedures. " + PROCEDURES
 

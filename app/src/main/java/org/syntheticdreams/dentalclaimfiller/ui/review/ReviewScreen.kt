@@ -217,6 +217,7 @@ private fun ReviewContent(
 
         if (draft.readBy == ReadBy.Hand) NoticeCard(stringResource(if (photo != null) R.string.review_by_hand_photo else R.string.review_by_hand))
         if (draft.receipt.partial) NoticeCard(stringResource(R.string.review_partial))
+        if (draft.receipt.handwrittenFees) NoticeCard(stringResource(R.string.review_handwritten_fees))
         if (draft.receipt.droppedLines > 0) {
             NoticeCard(pluralStringResource(R.plurals.review_dropped_lines, draft.receipt.droppedLines, draft.receipt.droppedLines))
         }

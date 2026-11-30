@@ -178,6 +178,17 @@ Read with `javap` from firebase-ai 18.2.0 and firebase-ai-ondevice 16.0.0-beta08
   once with the picture as photographed (`ReceiptReader.orIfRefused`).
 - An empty `procedures` list is a valid structured answer (a strip with no procedures).
 - Reading in parts: about 2 to 9 s per strip on the S25.
+- Tick-box receipts (`extract/PricedRows.kt`, pure Kotlin, no model): "Read in parts" first
+  looks for rows with a fee written on a printed fee line and sends only those, cut out
+  and stacked, with `ExtractionPrompts.PROCEDURES_ROWS`. AICore accepted that small
+  picture (about 1,200 by 250 px) every time. On the one real receipt tried, the two rows
+  came back with the right codes and descriptions in 7 to 10 s.
+- Nano misreads handwritten fee digits: the same fee came back with a wrong digit on every
+  run, cleaned or in colour. Painting the printed fee lines over fixed that digit and broke
+  another (strokes that run along a line go with it), so the fee cell is sent untouched and
+  the claim gets `ReceiptFacts.handwrittenFees`, which the review shows as a notice.
+- The fee lines' own tilt does not give the row's tilt (paper curls), and the larger copy
+  of the photo is what makes thin fee lines findable; see the comments in `PricedRows.kt`.
 
 ## PDF facts confirmed on Nov 27, 2026
 

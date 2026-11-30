@@ -137,6 +137,7 @@
     <string name="review_by_hand_photo">Type the values from the receipt. Tap View to see the photo.</string>
     <string name="review_by_hand">Type the values from the receipt.</string>
     <string name="review_partial">Part of the receipt could not be read. Check the values and add anything missing.</string>
+    <string name="review_handwritten_fees">Only the rows with a fee written on them were read. Handwritten fees are easy to misread: check each fee against the photo.</string>
     <plurals name="review_dropped_lines">
         <item quantity="one">%d line was left out because its code was not D and four digits. Add it if it belongs on the claim.</item>
         <item quantity="other">%d lines were left out because their codes were not D and four digits. Add them if they belong on the claim.</item>

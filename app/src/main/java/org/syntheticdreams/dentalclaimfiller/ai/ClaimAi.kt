@@ -24,11 +24,8 @@ interface ClaimAi {
     /** Request 1 of receipt extraction, on this phone only. */
     suspend fun extractHeader(receipt: Bitmap): AiResult<ReceiptHeader>
 
-    /**
-     * Request 2 of receipt extraction, on this phone only. With [part], [receipt] is one strip
-     * of the receipt (see extract/Bands), which may hold no procedures at all.
-     */
-    suspend fun extractProcedures(receipt: Bitmap, part: Boolean = false): AiResult<ProcedureLines>
+    /** Request 2 of receipt extraction, on this phone only. [shows] says what [receipt] is a picture of. */
+    suspend fun extractProcedures(receipt: Bitmap, shows: ReceiptView = ReceiptView.Whole): AiResult<ProcedureLines>
 
     /**
      * The cloud fallback: the whole receipt in one request, so the photo is sent once.
@@ -50,6 +47,15 @@ interface ClaimAi {
 
     /** Matches claim form field names in the cloud. The prompt holds field names only, never user data. */
     suspend fun matchFormFields(prompt: String): AiResult<FormFieldMatches>
+}
+
+/** What the picture sent for the procedures shows. Each has its own prompt. */
+enum class ReceiptView {
+    Whole,
+    /** One strip of the receipt (extract/Bands), which may hold no procedures at all. */
+    Strip,
+    /** Only the rows with a fee written on them, cut out and stacked (extract/PricedRows). */
+    Rows,
 }
 
 enum class OnDeviceStatus {

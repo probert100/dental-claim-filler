@@ -165,6 +165,42 @@ object ImagePrep {
         return result
     }
 
+    /**
+     * Pictures of only the rows of a tick-box receipt that have a fee written on them
+     * ([PricedRows]), a few rows each, enlarged so the print is easy to read. Empty when
+     * [source] is not such a receipt. Does not recycle [source].
+     */
+    fun pricedRows(source: Bitmap): List<RowsPicture> {
+        val width = source.width
+        val height = source.height
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        val gray = InkCleanup.clean(pixels, width, height)
+        val rows = PricedRows.find(gray, width, height)
+        if (rows.isEmpty() || rows.size > PricedRows.MAX_ROWS) return emptyList()
+        return rows.chunked(ROWS_PER_PICTURE).map { chunk ->
+            val clean = PricedRows.cut(gray, width, height, chunk, white = 0xFF)
+            for (i in clean.pixels.indices) {
+                val v = clean.pixels[i]
+                clean.pixels[i] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+            }
+            val asTaken = PricedRows.cut(pixels, width, height, chunk, white = -1)
+            // Enlarged until a row is about as tall as a line of a close-up photo.
+            val factor = (ROW_PITCH_PX.toFloat() / chunk.maxOf { it.pitch })
+                .coerceAtMost(LONG_EDGE_PX.toFloat() / maxOf(clean.width, clean.height))
+                .coerceIn(1f, 4f)
+            RowsPicture(enlarged(clean, factor), enlarged(asTaken, factor), chunk.size)
+        }
+    }
+
+    private fun enlarged(picture: Picture, factor: Float): Bitmap {
+        val bitmap = Bitmap.createBitmap(picture.pixels, picture.width, picture.height, Bitmap.Config.ARGB_8888)
+        if (factor <= 1.01f) return bitmap
+        val scaled = Bitmap.createScaledBitmap(bitmap, Math.round(picture.width * factor), Math.round(picture.height * factor), true)
+        if (scaled !== bitmap) bitmap.recycle()
+        return scaled
+    }
+
     /** A turned copy of [bitmap] (or [bitmap] itself for a whole turn). Does not recycle it. */
     fun turn(bitmap: Bitmap, quarterTurns: Int): Bitmap {
         val degrees = 90 * quarterTurns.mod(4)
@@ -173,7 +209,12 @@ object ImagePrep {
     }
 
     private const val JPEG_QUALITY = 90
+    private const val ROWS_PER_PICTURE = 4
+    private const val ROW_PITCH_PX = 56
 }
+
+/** [rows] rows with a fee, cut out of a receipt: cleaned up, and the same rows as photographed. */
+class RowsPicture(val clean: Bitmap, val asTaken: Bitmap, val rows: Int)
 
 /** A cleaned-up photo and how much ink each of its rows holds. */
 class CleanPage(val bitmap: Bitmap, val rowInk: IntArray)

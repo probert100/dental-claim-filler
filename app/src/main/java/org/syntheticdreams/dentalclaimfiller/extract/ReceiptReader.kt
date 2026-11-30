@@ -16,6 +16,7 @@ import org.syntheticdreams.dentalclaimfiller.ai.AiResult
 import org.syntheticdreams.dentalclaimfiller.ai.AnsweredBy
 import org.syntheticdreams.dentalclaimfiller.ai.ClaimAi
 import org.syntheticdreams.dentalclaimfiller.ai.OnDeviceStatus
+import org.syntheticdreams.dentalclaimfiller.ai.ReceiptView
 import org.syntheticdreams.dentalclaimfiller.data.ClaimRepository
 import org.syntheticdreams.dentalclaimfiller.data.ProfileRepository
 import org.syntheticdreams.dentalclaimfiller.data.ProfileState
@@ -137,9 +138,10 @@ class ReceiptReader(
     }
 
     /**
-     * The same two steps on a cleaned-up photo ([InkCleanup]), with the procedures read strip
-     * by strip ([Bands]). Strips are cut from the larger copy of the photo when there is one.
-     * Still on this phone only.
+     * The same two steps on a cleaned-up photo ([InkCleanup]). On a tick-box receipt only the
+     * rows with a fee written on them are shown to the model ([PricedRows]); any other receipt
+     * is read strip by strip ([Bands]). Rows and strips are cut from the larger copy of the
+     * photo when there is one. Still on this phone only.
      */
     private suspend fun readInParts(id: String, photo: Bitmap) {
         val page = withContext(Dispatchers.Default) { ImagePrep.cleaned(photo) }
@@ -157,12 +159,33 @@ class ReceiptReader(
         var answeredBy = (header as? AiResult.Success)?.answeredBy
         var failed: AiFailure? = null
         try {
+            when (val rows = readPricedRows(id, source)) {
+                is RowsRead.Stopped -> {
+                    _state.value = stopped(id, rows.failure)
+                    return
+                }
+                is RowsRead.Lines -> {
+                    val draft = ReceiptParser.parse((header as? AiResult.Success)?.value, ProcedureLines(rows.lines))
+                    val by = answeredBy ?: rows.answeredBy
+                    saveDraft(
+                        id = id,
+                        draft = draft,
+                        readBy = if (by == AnsweredBy.Cloud) ReadBy.Cloud else ReadBy.OnDevice,
+                        partial = header is AiResult.Failure || rows.partial,
+                        handwrittenFees = true,
+                    )
+                    _state.value = ReadState.Done(id)
+                    return
+                }
+                null -> Unit // Not a tick-box receipt, or its rows could not be read: strip by strip.
+            }
             for ((index, band) in bands.withIndex()) {
                 _state.value = ReadState.Reading(id, 2, part = index + 1, parts = bands.size)
+                val shows = if (bands.size > 1) ReceiptView.Strip else ReceiptView.Whole
                 val strip = withContext(Dispatchers.Default) { ImagePrep.bandOf(source, band, photo.height) }
-                val result = ai.extractProcedures(strip, part = bands.size > 1).orIfRefused {
+                val result = ai.extractProcedures(strip, shows).orIfRefused {
                     val asTaken = withContext(Dispatchers.Default) { ImagePrep.bandOf(source, band, photo.height, clean = false) }
-                    ai.extractProcedures(asTaken, part = bands.size > 1).also { recycle(asTaken) }
+                    ai.extractProcedures(asTaken, shows).also { recycle(asTaken) }
                 }
                 recycle(strip)
                 when (result) {
@@ -198,6 +221,54 @@ class ReceiptReader(
             partial = header is AiResult.Failure || lastFailure != null,
         )
         _state.value = ReadState.Done(id)
+    }
+
+    private sealed interface RowsRead {
+        /** [partial] when a picture failed or the model returned a different number of rows than it was shown. */
+        class Lines(val lines: List<ProcedureLine>, val answeredBy: AnsweredBy?, val partial: Boolean) : RowsRead
+        class Stopped(val failure: AiFailure) : RowsRead
+    }
+
+    /**
+     * Finds the rows of [source] with a fee written on them and reads only those. Null when
+     * there are none (the receipt is not a tick-box form) or nothing could be read from them.
+     */
+    private suspend fun readPricedRows(id: String, source: Bitmap): RowsRead? {
+        val pictures = withContext(Dispatchers.Default) {
+            try {
+                ImagePrep.pricedRows(source)
+            } catch (e: OutOfMemoryError) {
+                emptyList()
+            }
+        }
+        if (pictures.isEmpty()) return null
+        val lines = mutableListOf<ProcedureLine>()
+        var answeredBy: AnsweredBy? = null
+        var partial = false
+        try {
+            for ((index, picture) in pictures.withIndex()) {
+                _state.value = ReadState.Reading(id, 2, part = index + 1, parts = pictures.size)
+                val result = ai.extractProcedures(picture.clean, ReceiptView.Rows)
+                    .orIfRefused { ai.extractProcedures(picture.asTaken, ReceiptView.Rows) }
+                when (result) {
+                    is AiResult.Success -> {
+                        answeredBy = answeredBy ?: result.answeredBy
+                        lines += result.value.procedures
+                        if (result.value.procedures.size != picture.rows) partial = true
+                    }
+                    is AiResult.Failure -> {
+                        if (result.failure.kind in STOPS) return RowsRead.Stopped(result.failure)
+                        partial = true
+                    }
+                }
+            }
+        } finally {
+            pictures.forEach {
+                recycle(it.clean)
+                recycle(it.asTaken)
+            }
+        }
+        return if (lines.isEmpty()) null else RowsRead.Lines(lines, answeredBy, partial)
     }
 
     /**
@@ -249,9 +320,9 @@ class ReceiptReader(
         return bitmap
     }
 
-    private suspend fun saveDraft(id: String, draft: ReceiptDraft, readBy: ReadBy, partial: Boolean) {
+    private suspend fun saveDraft(id: String, draft: ReceiptDraft, readBy: ReadBy, partial: Boolean, handwrittenFees: Boolean = false) {
         val profile = (profiles.state.first { it is ProfileState.Ready } as ProfileState.Ready).profile
-        claims.upsert(ReceiptToClaim.build(id, draft, readBy, partial, profile, now()))
+        claims.upsert(ReceiptToClaim.build(id, draft, readBy, partial, profile, now(), handwrittenFees))
     }
 
     private fun recycle(bitmap: Bitmap) {

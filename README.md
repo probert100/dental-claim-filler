@@ -29,8 +29,8 @@ Built for Google's #BuildHybridAI 2026 hackathon.
 2. **Claim form, once.** You import the blank, fillable ADA claim form PDF from your
    insurer's website. The app does not ship the form.
 3. **Photograph the receipt.** The app reads the date, patient, dentist, procedure codes and
-   fees. Handwritten tick-box receipts are supported: only the rows the dentist marked are
-   kept.
+   fees. On a tick-box receipt, "Read in parts" finds the rows with a fee written on them
+   and reads only those.
 4. **Review.** Every value can be edited. Each procedure gets a one-sentence plain-language
    explanation. Rule checks show errors next to the field (for example "11 digits entered.
    An NPI has exactly 10.") with a Fix button where the app can fix it for you.
@@ -68,6 +68,14 @@ Details:
   Still `ONLY_ON_DEVICE`, and no other model or OCR library is involved. AICore's own input
   check refuses some cut-out strips before the model runs (`REQUEST_PROCESSING_ERROR`), so
   a refused strip is tried once more as photographed, without the clean-up.
+- **On a tick-box receipt, only the rows that were done reach the model.** Many dental
+  receipts print every procedure the office offers, each with a short line for the fee,
+  and the dentist writes a fee on the few that were done. Gemini Nano cannot pick those
+  few out of sixty printed rows. So "Read in parts" first looks for them with plain image
+  maths (`extract/PricedRows.kt`, no model): fee lines are short thin lines stacked in a
+  column, and a row was done when there is ink over its line. Those rows are cut out,
+  made level, stacked into one small picture and sent in a single `ONLY_ON_DEVICE`
+  request. A receipt without such lines is read strip by strip as above.
 - **The cloud reads it in one request** (`FullReceipt`), so the photo is sent exactly once,
   with no retries.
 - **The UI says which path answered**, from `response.inferenceSource`: "Read on this phone"
@@ -127,7 +135,8 @@ How a receipt becomes a claim:
 
 ```
 photo ─► ImagePrep (upright, 1,600 px, plus a 3,200 px copy) ─► sealed photo
-      ─► ReceiptReader ─► ClaimAi (on device: header + lines; or cleaned up and strip by strip)
+      ─► ReceiptReader ─► ClaimAi (on device: header + lines; in parts: cleaned up, then
+                                   only the rows with a written fee, or strip by strip)
                     └─► no model? ─► consent ─► ClaimAi (cloud, one request)
       ─► ReceiptParser (codes ^D\d{4}$, money, dates) ─► ReceiptToClaim (match patient, dentist)
       ─► Review (ClaimRules, Explainer) ─► ClaimFinisher ─► ClaimFormValues ─► PdfForms ─► sealed PDF
@@ -197,8 +206,18 @@ claims by hand, check them and fill the form. To turn the AI features on:
   seconds for the normal read, with the same three correct lines. On the dense tick-box
   receipt, two strips took about 23 seconds. Nano then read some printed rows correctly,
   which the normal read never did, but it still could not tell which boxes were ticked and
-  added rows that were not marked; the review screen flagged the result. For a receipt
-  like that, type the lines in or use the cloud reading.
+  added rows that were not marked; the review screen flagged the result.
+- Added later on Nov 29: finding the rows with a written fee (`extract/PricedRows.kt`).
+  On the same dense tick-box receipt, on the S25, "Read in parts" now takes 7 to 10
+  seconds and returns exactly the two rows that were done, with the right codes and
+  descriptions, where it returned sixteen mostly invented rows before. The handwritten
+  fees are the weak point: one of the two came back with a wrong digit on every run.
+  Painting the printed fee lines over made that digit right and another wrong, so the
+  fee cell is sent untouched, and the review shows "Handwritten fees are easy to misread:
+  check each fee against the photo." The sample receipt has no fee lines and reads in
+  parts as before (three strips, about 10 seconds, the same three lines). Tried on that
+  one real receipt only; the finder is unit tested on drawn pages (tilted, two blocks
+  side by side, a fee across its whole line, a fee on every row).
 - Tested on an Android 17 emulator, which has no on-device model: the cloud fallback with
   consent, cloud explanations, cloud form matching, offline handling, review, PDF filling,
   sharing and printing.

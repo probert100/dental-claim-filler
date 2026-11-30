@@ -72,6 +72,11 @@ class ReceiptToClaimTest {
         assertNull(claim.form)
     }
 
+    @Test fun aClaimReadFromHandwrittenFeesSaysSo() {
+        assertTrue(ReceiptToClaim.build("c1", draft, ReadBy.OnDevice, false, profile, 0, handwrittenFees = true).receipt.handwrittenFees)
+        assertTrue(!ReceiptToClaim.build("c1", draft, ReadBy.OnDevice, false, profile, 0).receipt.handwrittenFees)
+    }
+
     @Test fun anUnknownDentistIsTakenFromTheReceipt() {
         val claim = ReceiptToClaim.build("c1", draft, ReadBy.OnDevice, false, profile.copy(dentists = emptyList()), 0)
         assertEquals("Maple Street Dental", claim.dentist.name)

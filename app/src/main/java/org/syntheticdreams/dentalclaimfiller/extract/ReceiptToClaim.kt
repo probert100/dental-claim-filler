@@ -73,6 +73,7 @@ object ReceiptToClaim {
         partial: Boolean,
         profile: Profile,
         nowMillis: Long,
+        handwrittenFees: Boolean = false,
     ): Claim {
         val receiptDentist = Dentist(
             id = newId(),
@@ -110,6 +111,7 @@ object ReceiptToClaim {
                 totalCents = draft.totalChargedCents,
                 droppedLines = draft.droppedLineCount,
                 partial = partial,
+                handwrittenFees = handwrittenFees,
             ),
         )
     }

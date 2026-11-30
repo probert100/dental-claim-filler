@@ -32,6 +32,11 @@ data class ReceiptFacts(
     val droppedLines: Int = 0,
     /** Part of the receipt could not be read (for example the second request failed). */
     val partial: Boolean = false,
+    /**
+     * The fees were read from handwriting on a tick-box receipt (extract/PricedRows). The
+     * on-device model misreads handwritten digits often enough that the review says so.
+     */
+    val handwrittenFees: Boolean = false,
 )
 
 /** Set once the PDF has been made from the claim as it is now. */
